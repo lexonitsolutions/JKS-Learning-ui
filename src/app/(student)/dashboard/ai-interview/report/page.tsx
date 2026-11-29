@@ -3,25 +3,18 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, AlertTriangle, ListChecks, RefreshCcw, Loader2 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Download, ListChecks, RefreshCcw, Loader2 } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Reveal } from "@/lib/motion/reveal";
 import { fetchInterviewReport, type InterviewReport } from "@/lib/data/ai-api";
+import { fetchInterviewOverview, type AttemptAllowance } from "@/lib/data/interview-api";
+import { downloadInterviewReportPdf, formatDuration, SCORE_LABELS } from "@/lib/utils/interview-report-pdf";
 
 const GLASS_CARD =
   "rounded-[20px] border border-white/70 bg-white/80 shadow-[0_8px_30px_rgb(20,50,100,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-surface-secondary/90 dark:shadow-[0_8px_30px_rgb(0,0,0,0.35)]";
-
-const CATEGORY_LABELS: Record<keyof InterviewReport["categoryScores"], string> = {
-  technicalKnowledge: "Technical Knowledge",
-  problemSolving: "Problem Solving",
-  communication: "Communication",
-  answerQuality: "Answer Quality",
-  confidence: "Confidence",
-};
 
 function scoreTone(score: number) {
   return score >= 75
@@ -35,6 +28,32 @@ function ReportView() {
   const id = useSearchParams().get("id");
   const [report, setReport] = useState<InterviewReport | null>(null);
   const [error, setError] = useState<string | null>(id ? null : "No interview selected.");
+  const [allowance, setAllowance] = useState<AttemptAllowance | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchInterviewOverview()
+      .then((o) => setAllowance(o.allowance))
+      .catch(() => {
+        /* the retake button then just leads to the interview page */
+      });
+  }, []);
+
+  const download = async () => {
+    if (!report) return;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await downloadInterviewReportPdf(report);
+    } catch {
+      setDownloadError("The PDF could not be created. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const canRetake = !allowance || allowance.unlimited || allowance.remaining > 0;
 
   useEffect(() => {
     if (!id) return;
@@ -74,6 +93,41 @@ function ReportView() {
 
         {report && (
           <>
+            <div className={`${GLASS_CARD} p-4 sm:p-6`}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                  {[
+                    ["Student", report.studentName ?? "—"],
+                    ["Interview date", new Date(report.session.startedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })],
+                    ["Attempt", report.session.attemptNumber ? `#${report.session.attemptNumber}` : "—"],
+                    ["Duration", formatDuration(report.session.durationSeconds)],
+                    ["Questions asked", String(report.session.questionsAsked ?? report.answers.length)],
+                    ["Questions answered", String(report.session.questionsAnswered ?? report.answers.length)],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[11px] font-semibold text-slate-500">{k}</dt>
+                      <dd className="text-sm font-bold text-slate-900 dark:text-white">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={download} disabled={downloading} className={buttonVariants({ size: "md" })}>
+                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download PDF
+                  </button>
+                  <Link
+                    href="/dashboard/ai-interview"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-surface-hover"
+                  >
+                    <RefreshCcw className="h-4 w-4" />
+                    {canRetake
+                      ? `Retake interview${allowance && !allowance.unlimited ? ` (${allowance.remaining} left)` : ""}`
+                      : "No attempts left · request access"}
+                  </Link>
+                </div>
+              </div>
+              {downloadError && <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">{downloadError}</p>}
+            </div>
+
             <Reveal variant="fade-up">
               <div className={`${GLASS_CARD} p-4 sm:p-6`}>
                 <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-[auto_1fr] md:items-center">
@@ -85,10 +139,12 @@ function ReportView() {
                       {report.readinessVerdict || "Report ready"}
                     </Badge>
                     <div className="mt-4 space-y-3">
-                      {(Object.keys(CATEGORY_LABELS) as (keyof typeof CATEGORY_LABELS)[]).map((key) => (
+                      {(Object.keys(SCORE_LABELS) as (keyof typeof SCORE_LABELS)[])
+                        .filter((key) => typeof report.categoryScores[key] === "number")
+                        .map((key) => (
                         <div key={key}>
                           <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 sm:text-sm">
-                            <span>{CATEGORY_LABELS[key]}</span>
+                            <span>{SCORE_LABELS[key]}</span>
                             <span className="font-semibold text-slate-900 dark:text-white">
                               {report.categoryScores[key]}
                             </span>
@@ -175,12 +231,6 @@ function ReportView() {
                       </li>
                     ))}
                   </ol>
-                  <Link
-                    href="/dashboard/ai-interview"
-                    className={cn(buttonVariants({ size: "md" }), "relative mt-5")}
-                  >
-                    <RefreshCcw className="h-4 w-4" /> Take another interview
-                  </Link>
                 </div>
               </Reveal>
             )}

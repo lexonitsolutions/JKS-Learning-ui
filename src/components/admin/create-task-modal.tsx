@@ -42,6 +42,7 @@ import { fetchAdminStudents, type AdminStudentRecord } from "@/lib/data/students
 import { getStoredCourses } from "@/lib/data/courses-store";
 import { fetchDbCourses } from "@/lib/data/courses-api";
 import { CodingQuestionEditor } from "@/components/admin/coding-question-editor";
+import { AssignmentQuestionSources } from "@/components/admin/question-templates/assignment-question-sources";
 import { toLanguageId } from "@/lib/utils/coding-question";
 
 interface CreateTaskModalProps {
@@ -1011,6 +1012,22 @@ export function CreateTaskModal({
 
           {/* QUESTIONS LIST */}
           <div className="space-y-3">
+            <AssignmentQuestionSources
+              source="ASSESSMENT"
+              defaults={{
+                title,
+                description,
+                courseId: currentCourse?.id,
+                courseTitle: currentCourse?.title,
+                topic: selectedTopic || customTopic || undefined,
+              }}
+              getQuestions={() => questions}
+              onImport={(imported) => {
+                // The untouched starter question is replaced; written ones are kept.
+                setQuestions((prev) => [...prev.filter((q) => q.prompt.trim()), ...imported]);
+                setErrorMessage(null);
+              }}
+            />
             <div className="flex items-center justify-between">
               <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">
                 Questions &amp; Tasks ({questions.length})

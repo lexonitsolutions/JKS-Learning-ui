@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { BatchesManagerView } from "./batches-manager-view";
 import { ManagedBatches } from "./managed-batches";
@@ -13,6 +13,11 @@ type Tab = "managed" | "overview";
  */
 export function BatchesWorkspace({ role }: { role: "admin" | "instructor" }) {
   const [tab, setTab] = useState<Tab>("managed");
+
+  useEffect(() => {
+    // The dashboard "Batch Enrollments" card links here with ?view=overview.
+    if (new URLSearchParams(window.location.search).get("view") === "overview") setTab("overview");
+  }, []);
 
   const tabs = (
     <div role="tablist" aria-label="Batch views" className="flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-surface-elevated">

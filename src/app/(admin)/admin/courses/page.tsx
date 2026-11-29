@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Plus, BookOpen, Search, Award, Star, TrendingUp, Sparkles, Video, Layers, Pencil, Trash2, AlertTriangle, X, MoreVertical, Eye, Activity, SlidersHorizontal, IndianRupee } from "lucide-react";
@@ -13,12 +14,20 @@ import { Reveal } from "@/lib/motion/reveal";
 import { motion } from "framer-motion";
 
 export default function AdminCoursesPage() {
+  const isStaff = useIsStaff();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<FullCourse | null>(null);
   const courses = useAllCourses();
   const [selectedTrack, setSelectedTrack] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Published" | "Draft">("All");
+
+  useEffect(() => {
+    // The dashboard "Active Courses" card links here with ?status=Published.
+    const wanted = new URLSearchParams(window.location.search).get("status");
+    if (wanted === "Published" || wanted === "Draft") setStatusFilter(wanted);
+  }, []);
 
   // Three dots action dropdown state
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
@@ -77,7 +86,8 @@ export default function AdminCoursesPage() {
   const filteredCourses = courses.filter((c) => {
     const matchesTrack = selectedTrack === "All" || c.track === selectedTrack;
     const matchesQuery = c.title.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesTrack && matchesQuery;
+    const matchesStatus = statusFilter === "All" || c.status === statusFilter;
+    return matchesTrack && matchesQuery && matchesStatus;
   });
 
   const handleCreateCourseFromModal = async (newCourse: CourseWorkflowData) => {
@@ -157,7 +167,7 @@ export default function AdminCoursesPage() {
 
   const totalEnrolled = courses.reduce((acc, c) => acc + (c.studentsEnrolled || 0), 0);
 
-  const hasActiveFilter = searchQuery.trim() !== "" || selectedTrack !== "All";
+  const hasActiveFilter = searchQuery.trim() !== "" || selectedTrack !== "All" || statusFilter !== "All";
   const emptyState = (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100 dark:bg-blue-950/40 dark:text-blue-400 dark:ring-blue-900/50">
@@ -223,6 +233,17 @@ export default function AdminCoursesPage() {
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-input-bg py-2 pr-3 pl-9 text-xs font-medium text-slate-800 dark:text-white dark:placeholder-slate-400 outline-none shadow-xs transition-colors focus:border-[#2563EB] dark:focus:border-blue-500"
               />
             </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+              aria-label="Filter courses by status"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs outline-none cursor-pointer dark:border-slate-700/80 dark:bg-input-bg dark:text-white"
+            >
+              <option value="All">All statuses</option>
+              <option value="Published">Active (published)</option>
+              <option value="Draft">Draft</option>
+            </select>
 
             <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-elevated p-1 shadow-xs overflow-x-auto">
               {["All", "Full Stack", "Frontend", "SAP"].map((trk) => (
@@ -396,7 +417,8 @@ export default function AdminCoursesPage() {
                     >
                       <Eye className="h-4 w-4 text-emerald-600" />
                     </Link>
-                    <button
+                    {!isStaff && (
+<button
                       type="button"
                       onClick={() => setCourseToDelete(c)}
                       className="flex items-center justify-center rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 p-2.5 text-xs font-bold hover:bg-red-100 transition-colors cursor-pointer"
@@ -404,6 +426,7 @@ export default function AdminCoursesPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+)}
                   </div>
                 </div>
               );
@@ -663,7 +686,8 @@ export default function AdminCoursesPage() {
 
                               <div className="h-px bg-slate-100 dark:bg-slate-800/80 my-1" />
 
-                              <button
+                              {!isStaff && (
+<button
                                 type="button"
                                 onClick={() => {
                                   setOpenDropdownId(null);
@@ -674,6 +698,7 @@ export default function AdminCoursesPage() {
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>Delete</span>
                               </button>
+)}
                             </div>
                           )}
                         </div>

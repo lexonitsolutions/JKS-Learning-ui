@@ -1,5 +1,7 @@
 "use client";
 
+import { TrackerExportButton } from "@/components/admin/tracker-export-button";
+
 import { formatINR } from "@/lib/utils/format-money";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -726,6 +728,14 @@ export default function AdminStudentsPage() {
               <Download className="h-3.5 w-3.5 text-[#2563EB] dark:text-blue-400" />
               <span>Export CSV</span>
             </button>
+            <TrackerExportButton
+              studentIds={filtered.map((s) => s.id)}
+              courses={Array.from(
+                new Map(
+                  students.flatMap((s) => s.enrollments.map((e) => [e.courseId, { id: e.courseId, title: e.courseTitle }] as const)),
+                ).values(),
+              ).sort((a, b) => a.title.localeCompare(b.title))}
+            />
           </div>
         </div>
 

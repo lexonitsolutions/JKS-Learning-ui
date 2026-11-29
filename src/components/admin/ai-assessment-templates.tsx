@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Pencil, Search, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Loader2, Pencil, Plus, Search, Send, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import {
   assignTemplate,
@@ -10,11 +10,12 @@ import {
   fetchTemplateStudents,
   getTemplate,
   listTemplates,
-  updateTemplate,
+  TEMPLATE_SOURCE_LABEL,
   type TemplateDetail,
   type TemplateSummary,
 } from "@/lib/data/assessment-templates-api";
 import { StudentPickerModal } from "./student-picker-modal";
+import { TemplateEditorModal } from "./question-templates/template-editor-modal";
 
 const TYPE_LABEL: Record<string, string> = {
   MCQ: "MCQ",
@@ -44,6 +45,11 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [source, setSource] = useState("");
+  const [type, setType] = useState("");
+  const [course, setCourse] = useState("");
+  /** undefined = editor closed, null = new template. */
+  const [editing, setEditing] = useState<TemplateDetail | null | undefined>(undefined);
 
   const [viewing, setViewing] = useState<TemplateDetail | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
@@ -66,13 +72,21 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
     void load();
   }, [load]);
 
+  const courseOptions = useMemo(
+    () => Array.from(new Set((templates ?? []).map((t) => t.courseTitle).filter((c): c is string => !!c))).sort(),
+    [templates],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return templates ?? [];
-    return (templates ?? []).filter((t) =>
-      [t.title, t.courseTitle, t.topic].some((v) => v?.toLowerCase().includes(q)),
+    return (templates ?? []).filter(
+      (t) =>
+        (!source || t.source === source) &&
+        (!type || t.questionTypes.includes(type)) &&
+        (!course || t.courseTitle === course) &&
+        (!q || [t.title, t.description, t.courseTitle, t.topic, t.createdByName].some((v) => v?.toLowerCase().includes(q))),
     );
-  }, [templates, query]);
+  }, [templates, query, source, type, course]);
 
   async function openDetails(t: TemplateSummary) {
     setViewLoading(true);
@@ -86,13 +100,10 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
     }
   }
 
-  async function rename(t: TemplateSummary) {
-    const next = window.prompt("Template name:", t.title);
-    if (next === null || !next.trim() || next.trim() === t.title) return;
+  async function edit(t: TemplateSummary) {
+    setError(null);
     try {
-      await updateTemplate(t.id, { title: next.trim() });
-      onToast?.("Template renamed.");
-      await load();
+      setEditing(await getTemplate(t.id));
     } catch (e) {
       setError(errMsg(e));
     }
@@ -126,10 +137,10 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-            <Sparkles className="h-4 w-4 text-[#2563EB]" /> AI Assessments
+            <Sparkles className="h-4 w-4 text-[#2563EB]" /> Question Templates
           </h3>
           <p className="text-xs text-slate-500">
-            Templates saved from AI Studio. Create an assessment from one and assign it to students.
+            Saved from AI Studio, assessments, quizzes and course assignments. Reusable everywhere.
           </p>
         </div>
         <div className="relative w-full sm:w-64">
@@ -142,6 +153,34 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
             className={`${INPUT} pl-9`}
           />
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+        <select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Filter by source" className={INPUT}>
+          <option value="">All sources</option>
+          {Object.entries(TEMPLATE_SOURCE_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>{v}</option>
+          ))}
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by question type" className={INPUT}>
+          <option value="">All question types</option>
+          {Object.entries(TYPE_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>{v}</option>
+          ))}
+        </select>
+        <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label="Filter by course" className={INPUT}>
+          <option value="">All courses</option>
+          {courseOptions.map((v) => (
+            <option key={v} value={v}>{v}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => setEditing(null)}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+        >
+          <Plus className="h-3.5 w-3.5" /> New template
+        </button>
       </div>
 
       {error && (
@@ -160,7 +199,7 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
       ) : filtered.length === 0 && !error ? (
         <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-            {templates.length === 0 ? "No AI templates yet" : "No templates match your search"}
+            {templates.length === 0 ? "No templates yet" : "No templates match your filters"}
           </p>
           {templates.length === 0 && (
             <p className="mt-1 text-xs text-slate-500">
@@ -187,6 +226,7 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
                   <span className="shrink-0 text-[11px] font-semibold text-slate-400">{t.questionCount} Questions</span>
                 </div>
                 <h4 className="text-sm font-bold leading-snug text-slate-900 dark:text-white">{t.title}</h4>
+                {t.description && <p className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{t.description}</p>}
                 {t.topic && <p className="text-xs text-slate-500 dark:text-slate-400">Topic: {t.topic}</p>}
                 <div className="flex flex-wrap gap-1.5">
                   {t.questionTypes.map((ty) => (
@@ -200,7 +240,9 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">Saved {new Date(t.createdAt).toLocaleDateString()}</p>
+                <p className="text-[11px] text-slate-400">
+                  {TEMPLATE_SOURCE_LABEL[t.source] ?? t.source} · {t.createdByName ?? "Unknown"} · {new Date(t.createdAt).toLocaleDateString("en-IN")}
+                </p>
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
@@ -225,8 +267,8 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      onClick={() => rename(t)}
-                      aria-label={`Rename ${t.title}`}
+                      onClick={() => edit(t)}
+                      aria-label={`Edit ${t.title}`}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -245,6 +287,17 @@ export function AiAssessmentTemplates({ aiStudioHref, onToast }: Props) {
             </div>
           ))}
         </div>
+      )}
+
+      {editing !== undefined && (
+        <TemplateEditorModal
+          template={editing}
+          onClose={() => setEditing(undefined)}
+          onSaved={() => {
+            onToast?.("Template saved.");
+            void load();
+          }}
+        />
       )}
 
       <TemplateDetailsModal template={viewing} onClose={() => setViewing(null)} onAssign={() => viewing && (setViewing(null), startAssign(viewing))} />

@@ -1,6 +1,23 @@
 import { apiFetch, ApiError } from "@/lib/api/base-url";
 import type { TaskQuestion } from "./tasks-api";
 
+export type TemplateSource =
+  | "AI_STUDIO"
+  | "AI_QUIZ"
+  | "ASSESSMENT"
+  | "COURSE_ASSIGNMENT"
+  | "QUIZ"
+  | "MANUAL";
+
+export const TEMPLATE_SOURCE_LABEL: Record<TemplateSource, string> = {
+  AI_STUDIO: "AI Studio",
+  AI_QUIZ: "AI quiz",
+  ASSESSMENT: "Assessment",
+  COURSE_ASSIGNMENT: "Course assignment",
+  QUIZ: "Quiz",
+  MANUAL: "Manual",
+};
+
 export interface TemplateSummary {
   id: string;
   title: string;
@@ -9,9 +26,11 @@ export interface TemplateSummary {
   courseTitle: string | null;
   topic: string | null;
   difficulty: "EASY" | "MEDIUM" | "HARD" | null;
+  source: TemplateSource;
   questionTypes: string[];
   questionCount: number;
   createdById: string | null;
+  createdByName: string | null;
   createdAt: string;
   updatedAt: string;
   canModify: boolean;
@@ -26,6 +45,13 @@ export interface PickableStudent {
   name: string;
   email: string;
   alreadyAssigned: boolean;
+}
+
+export interface TemplateFilters {
+  search?: string;
+  source?: string;
+  type?: string;
+  courseId?: string;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -53,15 +79,31 @@ export const createTemplate = (input: {
   courseTitle?: string;
   topic?: string;
   difficulty?: "EASY" | "MEDIUM" | "HARD";
+  source?: TemplateSource;
   questions: TaskQuestion[];
 }) => request<TemplateDetail>("/assessment-templates", { method: "POST", body: JSON.stringify(input) });
 
-export const listTemplates = () => request<TemplateSummary[]>("/assessment-templates");
+export const listTemplates = (filters: TemplateFilters = {}) => {
+  const q = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => v?.trim() && q.set(k, v.trim()));
+  const qs = q.toString();
+  return request<TemplateSummary[]>(`/assessment-templates${qs ? `?${qs}` : ""}`);
+};
 
 export const getTemplate = (id: string) => request<TemplateDetail>(`/assessment-templates/${id}`);
 
-export const updateTemplate = (id: string, patch: { title?: string; description?: string }) =>
-  request<TemplateSummary>(`/assessment-templates/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+export const updateTemplate = (
+  id: string,
+  patch: {
+    title?: string;
+    description?: string;
+    courseId?: string;
+    courseTitle?: string;
+    topic?: string;
+    difficulty?: "EASY" | "MEDIUM" | "HARD";
+    questions?: TaskQuestion[];
+  },
+) => request<TemplateSummary>(`/assessment-templates/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
 
 export const deleteTemplate = (id: string) =>
   request<{ success: true }>(`/assessment-templates/${id}`, { method: "DELETE" });

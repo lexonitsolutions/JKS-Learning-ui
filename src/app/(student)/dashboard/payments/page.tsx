@@ -622,6 +622,21 @@ export default function StudentPaymentsDashboardPage() {
                     </div>
                   </div>
 
+                  <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    {[
+                      ["Total course fee", formatINR(item.agreedFeeRupees)],
+                      ["Amount paid", formatINR(item.paidRupees)],
+                      ["Remaining", formatINR(item.outstandingBalanceRupees)],
+                      ["EMI duration", item.plan.durationMonths ? `${item.plan.durationMonths} month${item.plan.durationMonths === 1 ? "" : "s"}` : "Custom"],
+                      ["Installments", `${item.plan.items.filter((i: any) => i.status === "PAID").length} of ${item.plan.items.length} paid`],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-xl bg-slate-50 p-2.5 dark:bg-surface-elevated">
+                        <dt className="text-[10.5px] font-semibold text-slate-400">{label}</dt>
+                        <dd className="text-xs font-black text-slate-900 dark:text-white">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
                   {/* Installment Items Timeline */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-2">
                     {item.plan.items.map((inst: any) => {
@@ -630,7 +645,9 @@ export default function StudentPaymentsDashboardPage() {
                       const isPending = Boolean(pendingSub) || inst.status === "PENDING_APPROVAL";
                       const isOverdue = !isInstPaid && !isPending && inst.status === "OVERDUE";
                       const dueDate = new Date(inst.dueDate);
-                      const isPast = dueDate.getTime() < Date.now();
+                      // Overdue only once the due day itself has passed.
+                      const isPast = new Date(inst.dueDate).setHours(23, 59, 59, 999) < Date.now();
+                      const remainingRupees = Math.max(0, +(inst.amountRupees - (inst.paidRupees || 0)).toFixed(2));
 
                       return (
                         <div
@@ -668,6 +685,11 @@ export default function StudentPaymentsDashboardPage() {
                             <div className="font-mono font-black text-lg text-slate-900 dark:text-white">
                               {formatINR(inst.amountRupees)}
                             </div>
+                            {!isInstPaid && inst.paidRupees > 0 && (
+                              <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                {formatINR(inst.paidRupees)} paid · {formatINR(remainingRupees)} left
+                              </div>
+                            )}
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
                               <span>Due: {dueDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
@@ -713,13 +735,13 @@ export default function StudentPaymentsDashboardPage() {
                                   paidRupees: item.paidRupees,
                                   outstandingBalanceRupees: item.outstandingBalanceRupees,
                                 });
-                                setSelectedInstallmentItem(inst);
+                                setSelectedInstallmentItem({ ...inst, amountRupees: remainingRupees });
                                 setPayModalOpen(true);
                               }}
                               className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[#1E5EFF] py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-600 transition-colors cursor-pointer"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
-                              <span>Pay Installment ({formatINR(inst.amountRupees)})</span>
+                              <span>Pay Installment ({formatINR(remainingRupees)})</span>
                             </button>
                           )}
                         </div>

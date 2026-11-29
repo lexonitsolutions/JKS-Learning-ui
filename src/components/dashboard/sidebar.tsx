@@ -33,6 +33,8 @@ import {
   UserCog,
   BriefcaseBusiness,
   Newspaper,
+  Clapperboard,
+  Table2,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -58,7 +60,8 @@ const STUDENT_MAIN_NAV: NavItem[] = [
   { href: "/dashboard/resume-builder", label: "Resume Maker", icon: FileText, badge: "New" },
   { href: "/dashboard/assessments", label: "Assessments", icon: ClipboardCheck },
   { href: "/dashboard/jobs", label: "Jobs", icon: BriefcaseBusiness, badge: "New" },
-  { href: "/blog", label: "Blog", icon: Newspaper },
+  { href: "/dashboard/tracker", label: "Student Tracker", icon: Table2 },
+  { href: "/dashboard/blog", label: "Blog", icon: Newspaper },
   { href: "/dashboard/certificates", label: "Certificates", icon: Award },
 ];
 
@@ -79,15 +82,20 @@ const ADMIN_MAIN_NAV: NavItem[] = [
   { href: "/admin/events", label: "Events", icon: Calendar, badge: "New" },
   { href: "/admin/assessments", label: "Assessments", icon: ClipboardCheck },
   { href: "/admin/ai-studio", label: "AI Studio", icon: Sparkles, badge: "New" },
+  { href: "/admin/ai-interviews", label: "AI Interviews", icon: BrainCircuit },
   { href: "/admin/ai-access", label: "AI Access", icon: ShieldCheck },
   { href: "/admin/jobs", label: "Jobs", icon: BriefcaseBusiness },
   { href: "/admin/jobs-access", label: "Jobs Access", icon: ShieldCheck },
   { href: "/admin/blog", label: "Blog", icon: Newspaper },
   { href: "/admin/success-stories", label: "Success Stories", icon: Trophy },
+  { href: "/admin/videos", label: "Videos & Reviews", icon: Clapperboard },
   { href: "/admin/certificates", label: "Certificates", icon: Award },
   { href: "/admin/activity-logs", label: "Activity log", icon: Activity },
   { href: "/admin/leads", label: "Leads & CRM", icon: Megaphone },
   { href: "/admin/staff", label: "Staff", icon: PhoneCall },
+  { href: "/admin/staff-performance", label: "Staff performance", icon: BarChart3 },
+  { href: "/admin/staff-tasks", label: "Staff tasks", icon: ClipboardCheck },
+  { href: "/admin/approvals", label: "Fee approvals", icon: ShieldCheck },
 ];
 
 
@@ -103,17 +111,31 @@ const HEAD_MAIN_NAV: NavItem[] = [
   { href: "/head/batches", label: "Batches", icon: FolderTree },
   { href: "/head/assessments", label: "Assessments", icon: ClipboardCheck },
   { href: "/head/ai-studio", label: "AI Studio", icon: Sparkles },
+  { href: "/head/approvals", label: "Fee approvals", icon: ShieldCheck },
 ];
 
 const HEAD_SEC_NAV: NavItem[] = [];
 
 const STAFF_MAIN_NAV: NavItem[] = [
-  { href: "/staff", label: "Fee follow-ups", icon: PhoneCall },
-  { href: "/staff/students", label: "Student ledger", icon: WalletCards },
-  { href: "/staff/leads", label: "Leads & CRM", icon: Megaphone },
+  { href: "/staff", label: "My day", icon: LayoutDashboard },
+  { href: "/staff/leads", label: "My leads", icon: Megaphone },
+  { href: "/staff/students", label: "Candidates", icon: Users },
+  { href: "/staff/fees", label: "Fee follow-ups", icon: PhoneCall },
+  { href: "/staff/tasks", label: "Tasks", icon: ClipboardCheck },
+  { href: "/staff/bills", label: "Invoices & Bills", icon: WalletCards },
+  { href: "/staff/approvals", label: "Approvals", icon: ShieldCheck },
+  { href: "/staff/reports", label: "Reports", icon: BarChart3 },
 ];
 
-const STAFF_SEC_NAV: NavItem[] = [];
+const STAFF_SEC_NAV: NavItem[] = [
+  { href: "/admin/events", label: "Events", icon: Calendar },
+  { href: "/admin/jobs", label: "Jobs", icon: BriefcaseBusiness },
+  { href: "/staff/applications", label: "Job applications", icon: ClipboardCheck },
+  { href: "/admin/courses", label: "Courses", icon: BookOpen },
+  { href: "/admin/syllabus", label: "Syllabus", icon: FileText },
+  { href: "/admin/success-stories", label: "Success Stories", icon: Trophy },
+  { href: "/admin/blog", label: "Blog", icon: Newspaper },
+];
 
 const INSTRUCTOR_MAIN_NAV: NavItem[] = [
   { href: "/instructor", label: "Dashboard", icon: LayoutDashboard },
@@ -136,10 +158,12 @@ const SIDEBAR_STORAGE_KEY = "jks_sidebar_collapsed";
 
 export function DashboardSidebar({ role = "student" }: { role?: "student" | "admin" | "instructor" | "head" | "staff" }) {
   const pathname = usePathname();
-  const isAdmin = role === "admin";
+  const session = useMockSession();
+  // Staff share some /admin pages; they keep their own navigation there.
+  const isStaff = role === "staff" || (role === "admin" && session?.role === "staff");
+  const isAdmin = role === "admin" && !isStaff;
   const isInstructor = role === "instructor";
   const isHead = role === "head";
-  const isStaff = role === "staff";
   // Instructors and heads sign in with an API account (no Clerk profile), so they
   // share how their name, email and initials are resolved.
   const isStaffAccount = isInstructor || isHead || isStaff;
@@ -169,7 +193,6 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hoveredHref, setHoveredHref] = useState<string | null>(null);
 
-  const session = useMockSession();
   const { signOut } = useClerk();
   const { user: clerkUser } = useUser();
 
@@ -276,7 +299,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
 
   const renderNavGroup = (items: NavItem[]) => {
     return items.map((item) => {
-      const isCoursesNav = (isAdmin && item.href === "/admin/courses") || (isInstructor && item.href === "/instructor/courses");
+      const isCoursesNav = ((isAdmin || isStaff) && item.href === "/admin/courses") || (isInstructor && item.href === "/instructor/courses");
       const isCoursesActive = pathname.startsWith(item.href);
       const coursesBaseHref = isInstructor ? "/instructor/courses" : "/admin/courses";
       const active =
@@ -539,7 +562,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
 
               {/* Compact Role Badge on the right */}
               <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-300 uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 shrink-0">
-                {isAdmin ? "Admin" : isHead ? "Head" : isInstructor ? "Tutor" : "Student"}
+                {isAdmin ? "Admin" : isStaff ? "Staff" : isHead ? "Head" : isInstructor ? "Tutor" : "Student"}
               </span>
             </div>
           ) : (
@@ -728,7 +751,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
                 <div className="flex items-center gap-2">
                   <JksLogo size="sm" href="/" />
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                    {isAdmin ? "Admin" : isHead ? "Head" : isInstructor ? "Tutor" : "Student"}
+                    {isAdmin ? "Admin" : isStaff ? "Staff" : isHead ? "Head" : isInstructor ? "Tutor" : "Student"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">

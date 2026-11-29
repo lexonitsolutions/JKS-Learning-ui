@@ -28,6 +28,9 @@ const inputCls =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1E5EFF] focus:ring-2 focus:ring-[#1E5EFF]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 
 const STATUS_STYLE: Record<string, string> = {
+  PENDING_APPROVAL: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+  APPROVED: "bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300",
+  REJECTED: "bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300",
   DRAFT: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
   SCHEDULED: "bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300",
   PUBLISHED: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
@@ -325,6 +328,9 @@ export function BlogEditor({ articleId }: { articleId?: string }) {
               <Field label="Author">
                 <select value={authorId} onChange={(e) => touch(setAuthorId)(e.target.value)} className={inputCls}>
                   <option value="">Me</option>
+                  {article && !authors.some((a) => a.id === article.authorId) && (
+                    <option value={article.authorId}>{article.authorName ?? "Current author"}</option>
+                  )}
                   {authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </Field>

@@ -257,7 +257,7 @@ function writeSession(session: MockSession) {
  * row behind the httpOnly JWT, so that is what authorization checks use.
  */
 export async function fetchSessionUser(): Promise<
-  { email: string; name: string; role: MockRole; status?: string } | null
+  { id: string; email: string; name: string; role: MockRole; status?: string } | null
 > {
   try {
     const res = await apiFetch("/auth/me", { headers: { "Content-Type": "application/json" } });
@@ -265,7 +265,7 @@ export async function fetchSessionUser(): Promise<
     const data = await res.json();
     const u = data?.user;
     if (!u?.email) return null;
-    return { email: u.email, name: u.name, role: roleFromApi(u.role), status: u.status || "ACTIVE" };
+    return { id: String(u.id ?? ""), email: u.email, name: u.name, role: roleFromApi(u.role), status: u.status || "ACTIVE" };
   } catch {
     return null;
   }
@@ -474,6 +474,7 @@ export function logoutMockSession() {
       localStorage.removeItem("jks_auth_user");
       localStorage.removeItem("jks_student_avatar_v2");
       localStorage.removeItem("jks_mock_session");
+      localStorage.removeItem("jks_interview_resume_v1");
       sessionStorage.removeItem("jks_auth_user");
     } catch {}
   }

@@ -1,27 +1,21 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BrainCircuit, Loader2, Send, History, ArrowRight, AlertTriangle, Clock, X } from "lucide-react";
+import { BrainCircuit, Loader2, History, ArrowRight, AlertTriangle, Clock, X } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { Reveal } from "@/lib/motion/reveal";
 import { FeatureAccessGate, useFeatureAccess } from "@/components/common/feature-access-gate";
-import { VoiceAnswerButton } from "@/components/ai-interview/voice-answer-button";
-import {
-  completeInterview,
-  fetchMyInterviews,
-  startInterview,
-  submitInterviewAnswer,
-  type InterviewSessionSummary,
-  type InterviewType,
-} from "@/lib/data/ai-api";
+import { AttemptsPanel } from "@/components/ai-interview/attempts-panel";
+import { ResumeUpload } from "@/components/ai-interview/resume-upload";
+import { InterviewChat } from "@/components/ai-interview/interview-chat";
+import { fetchMyInterviews, type InterviewSessionSummary, type InterviewType } from "@/lib/data/ai-api";
+import { fetchInterviewOverview, startTimedInterview, type InterviewOverview } from "@/lib/data/interview-api";
+import type { InterviewResume } from "@/lib/utils/interview-resume-store";
 
 const CARD =
   "rounded-[20px] border border-white/70 bg-white/80 shadow-[0_8px_30px_rgb(20,50,100,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-surface-secondary/90 dark:shadow-none";
-const INPUT =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-surface-elevated dark:text-white";
-
 // Suggestions only - students may type any technology they know.
 const TECH_SUGGESTIONS = [
   "Java",
@@ -48,47 +42,47 @@ const TYPES: { value: InterviewType; label: string; hint: string }[] = [
   { value: "HR", label: "HR", hint: "Behavioural & culture fit" },
   { value: "EXPERIENCE", label: "Experience", hint: "Your past projects" },
 ];
-const TOTAL_QUESTIONS = 5;
-
-type Phase = "setup" | "interview" | "finishing";
-
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong. Please try again.";
 }
 
 export default function AiInterviewPage() {
   const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("setup");
   const access = useFeatureAccess("AI_MOCK_INTERVIEW");
   const [technologies, setTechnologies] = useState<string[]>([]);
   const [techInput, setTechInput] = useState("");
   const [experience, setExperience] = useState(EXPERIENCE_LEVELS[0].value);
-  const technology = technologies.join(", ");
   const [type, setType] = useState<InterviewType>("TECHNICAL");
+  const [duration, setDuration] = useState(15);
+  const [resume, setResume] = useState<InterviewResume | null>(null);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [question, setQuestion] = useState("");
-  const [index, setIndex] = useState(0);
-  const [answer, setAnswer] = useState("");
+  const [overview, setOverview] = useState<InterviewOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [history, setHistory] = useState<InterviewSessionSummary[] | null>(null);
-  const answerRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchMyInterviews()
-      .then((h) => !cancelled && setHistory(h))
-      .catch(() => !cancelled && setHistory([]));
-    return () => {
-      cancelled = true;
-    };
+  const reload = useCallback(async () => {
+    const [list, info] = await Promise.all([
+      fetchMyInterviews().catch(() => [] as InterviewSessionSummary[]),
+      fetchInterviewOverview().catch((e) => {
+        setError(errMsg(e));
+        return null;
+      }),
+    ]);
+    setHistory(list);
+    if (info) {
+      setOverview(info);
+      setDuration((d) => (info.durations.includes(d) ? d : info.durations[0]));
+    }
   }, []);
 
   useEffect(() => {
-    if (phase === "interview" && !busy) answerRef.current?.focus();
-  }, [phase, busy, question]);
+    void reload();
+  }, [reload]);
+
+  const noAttempts = !!overview && !overview.allowance.unlimited && overview.allowance.remaining === 0;
 
   function addTechnologies(raw: string) {
     const parts = raw
@@ -127,47 +121,11 @@ export default function AiInterviewPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await startInterview({ technology: finalTech, experience, type });
+      const res = await startTimedInterview({ technology: finalTech, experience, type, durationMinutes: duration });
       setSessionId(res.sessionId);
-      setQuestion(res.question);
-      setIndex(0);
-      setAnswer("");
-      setPhase("interview");
     } catch (err) {
       setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function finish(id: string) {
-    setPhase("finishing");
-    setError(null);
-    try {
-      await completeInterview(id);
-      router.push(`/dashboard/ai-interview/report?id=${id}`);
-    } catch (err) {
-      setError(errMsg(err));
-      setPhase("interview");
-    }
-  }
-
-  async function handleSubmit() {
-    if (!sessionId || !answer.trim() || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await submitInterviewAnswer(sessionId, question, answer.trim());
-      const nextIndex = index + 1;
-      if (nextIndex >= TOTAL_QUESTIONS) {
-        await finish(sessionId);
-        return;
-      }
-      setIndex(nextIndex);
-      setQuestion(res.question);
-      setAnswer("");
-    } catch (err) {
-      setError(errMsg(err));
+      await reload();
     } finally {
       setBusy(false);
     }
@@ -181,7 +139,7 @@ export default function AiInterviewPage() {
       />
 
       <div className="flex-1 space-y-6 p-4 pt-3 sm:p-6 lg:p-8 lg:pt-4">
-        {phase === "setup" && (
+        {!sessionId && (
           <>
             {access.state && !access.state.canUse && (
               <Reveal>
@@ -204,11 +162,31 @@ export default function AiInterviewPage() {
                   <div>
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white">Start a new interview</h2>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-                      {TOTAL_QUESTIONS} questions. Each question adapts to your previous answers, and your scored report is
-                      generated at the end.
+                      A live conversation with an AI interviewer. It starts with your introduction, adapts to every answer,
+                      and gives you a scored report at the end.
                     </p>
                   </div>
                 </div>
+
+                {overview && access.state?.canUse && (
+                  <div className="mt-5">
+                    <AttemptsPanel overview={overview} onChanged={reload} />
+                  </div>
+                )}
+
+                {overview?.activeSessionId && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/60 dark:bg-blue-950/40">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">You have an interview in progress.</p>
+                    <button
+                      type="button"
+                      onClick={() => setSessionId(overview.activeSessionId)}
+                      disabled={!access.state?.canUse}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      <ArrowRight className="h-4 w-4" /> Resume interview
+                    </button>
+                  </div>
+                )}
 
                 <div className="mt-6">
                   <label htmlFor="tech-input" className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -306,16 +284,40 @@ export default function AiInterviewPage() {
                   ))}
                 </div>
 
+                <p className="mt-5 text-xs font-semibold text-slate-600 dark:text-slate-300">Interview length</p>
+                <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Interview length">
+                  {(overview?.durations ?? [15, 20, 25, 30]).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      role="radio"
+                      aria-checked={duration === d}
+                      onClick={() => setDuration(d)}
+                      className={`rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${
+                        duration === d
+                          ? "border-[#2563EB] bg-blue-50 text-[#2563EB] dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-surface-elevated dark:text-slate-200"
+                      }`}
+                    >
+                      {d} minutes
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-5">
+                  {access.state?.canUse && <ResumeUpload resume={resume} onChange={setResume} disabled={busy} />}
+                </div>
+
                 {error && <ErrorBox message={error} />}
 
                 <button
                   type="button"
                   onClick={handleStart}
-                  disabled={busy || !access.state?.canUse}
+                  disabled={busy || !access.state?.canUse || noAttempts || Boolean(overview?.activeSessionId)}
                   className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                  {busy ? "Preparing your interviewer…" : "Start interview"}
+                  {busy ? "Preparing your interviewer…" : history?.length ? "Take a new interview" : "Start interview"}
                 </button>
               </div>
             </Reveal>
@@ -340,7 +342,9 @@ export default function AiInterviewPage() {
                             {s.technology} · {s.type.charAt(0) + s.type.slice(1).toLowerCase()}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {s.attemptNumber ? `Attempt ${s.attemptNumber} · ` : ""}
                             {s.experience} · {new Date(s.startedAt).toLocaleDateString()}
+                            {s.durationMinutes ? ` · ${s.durationMinutes} min` : ""}
                           </p>
                         </div>
                         {s.report ? (
@@ -351,9 +355,18 @@ export default function AiInterviewPage() {
                             Score {s.report.overallScore} · View report
                           </Link>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
                             <Clock className="h-3.5 w-3.5" />
                             {s.status === "IN_PROGRESS" ? "Not finished" : "Interrupted"}
+                            {s.status === "IN_PROGRESS" && s.deadlineAt && access.state?.canUse && (
+                              <button
+                                type="button"
+                                onClick={() => setSessionId(s.id)}
+                                className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                              >
+                                Open
+                              </button>
+                            )}
                           </span>
                         )}
                       </li>
@@ -365,90 +378,16 @@ export default function AiInterviewPage() {
           </>
         )}
 
-        {phase !== "setup" && (
-          <Reveal>
-            <div className={`${CARD} mx-auto max-w-3xl p-5 sm:p-7`}>
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <span>
-                  {technology} · {type.charAt(0) + type.slice(1).toLowerCase()}
-                </span>
-                <span>
-                  Question {Math.min(index + 1, TOTAL_QUESTIONS)} of {TOTAL_QUESTIONS}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-[#2563EB] transition-all duration-500"
-                  style={{ width: `${(index / TOTAL_QUESTIONS) * 100}%` }}
-                />
-              </div>
-
-              {phase === "finishing" ? (
-                <div className="flex flex-col items-center gap-3 py-14 text-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-[#2563EB]" />
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Scoring your interview…</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    The AI is evaluating every answer. This takes a few seconds.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 dark:bg-surface-elevated dark:text-slate-100">
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#2563EB] dark:text-blue-400">
-                      Interviewer
-                    </p>
-                    {question}
-                  </div>
-
-                  <textarea
-                    ref={answerRef}
-                    value={answer}
-                    onChange={(e) => setAnswer(e.target.value)}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void handleSubmit();
-                    }}
-                    disabled={busy}
-                    maxLength={6000}
-                    rows={7}
-                    placeholder="Type your answer here… (Ctrl+Enter to submit)"
-                    className={`${INPUT} mt-4 resize-y`}
-                  />
-
-                  <div className="mt-3">
-                    <VoiceAnswerButton
-                      disabled={busy}
-                      onTranscript={(text) =>
-                        setAnswer((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, 6000))
-                      }
-                    />
-                  </div>
-
-                  {error && <ErrorBox message={error} />}
-
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => sessionId && index > 0 && finish(sessionId)}
-                      disabled={busy || index === 0}
-                      title={index === 0 ? "Answer at least one question first" : "Finish now and get your report"}
-                      className="text-xs font-semibold text-slate-500 underline-offset-2 hover:underline disabled:no-underline disabled:opacity-40 dark:text-slate-400"
-                    >
-                      End interview early
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSubmit}
-                      disabled={busy || !answer.trim()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
-                    >
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                      {busy ? "Thinking…" : index + 1 >= TOTAL_QUESTIONS ? "Submit & get report" : "Submit answer"}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </Reveal>
+        {sessionId && (
+          <InterviewChat
+            sessionId={sessionId}
+            resumeText={resume?.text}
+            onFinished={(id) => router.push(`/dashboard/ai-interview/report?id=${id}`)}
+            onLeave={() => {
+              setSessionId(null);
+              void reload();
+            }}
+          />
         )}
       </div>
     </>

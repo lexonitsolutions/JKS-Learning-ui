@@ -8,14 +8,42 @@ export interface BackendLeadNote {
   createdAt: string;
 }
 
+export type LeadStatus = "NEW" | "ASSIGNED" | "FOLLOW_UP" | "DEMO_SCHEDULED" | "CONVERTED" | "LOST";
+
+export interface LeadAssignmentEntry {
+  id: string;
+  action: "ASSIGNED" | "REASSIGNED" | "UNASSIGNED" | "SELF_ASSIGNED";
+  fromStaffName: string | null;
+  toStaffName: string | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
+export type LeadSource =
+  | "WALK_IN"
+  | "META_ADS"
+  | "GOOGLE_ADS"
+  | "CHATBOT"
+  | "REFERRAL"
+  | "WEBSITE"
+  | "EVENT"
+  | "COURSE_REGISTRATION"
+  | "ENQUIRY"
+  | "WHATSAPP"
+  | "PHONE_CALL"
+  | "SOCIAL_MEDIA"
+  | "MANUAL";
+
 export interface BackendLead {
   id: string;
   name: string;
   phone: string;
   email?: string | null;
   interestedCourse: string;
-  source: "WALK_IN" | "META_ADS" | "GOOGLE_ADS" | "CHATBOT" | "REFERRAL" | "WEBSITE";
-  status: "NEW" | "CONTACTED" | "INTERESTED" | "ENROLLED" | "DROPPED";
+  source: LeadSource;
+  followUpAt?: string | null;
+  lastContactedAt?: string | null;
+  status: LeadStatus;
   priority: "LOW" | "MEDIUM" | "HIGH";
   counselorId?: string | null;
   counselor?: {
@@ -44,41 +72,37 @@ export async function fetchAdminLeads(): Promise<BackendLead[]> {
   return [];
 }
 
-export async function updateLeadStatus(
-  id: string,
-  status: BackendLead["status"],
-  note?: string
-): Promise<BackendLead | null> {
-  try {
-    const res = await apiFetch(`/admin/leads/${id}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, note }),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (err) {
-    console.error("Failed to update lead status:", err);
+async function leadRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await apiFetch(`/admin/leads${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const message = Array.isArray(body?.message) ? body.message.join(" ") : body?.message;
+    throw new Error(message || `Request failed (${res.status}).`);
   }
-  return null;
+  return (await res.json()) as T;
 }
 
-export async function addLeadNote(
-  id: string,
-  note: string
-): Promise<BackendLeadNote | null> {
-  try {
-    const res = await apiFetch(`/admin/leads/${id}/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ note }),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (err) {
-    console.error("Failed to add lead note:", err);
-  }
-  return null;
-}
+export const updateLeadStatus = (id: string, status: LeadStatus, note?: string) =>
+  leadRequest<BackendLead>(`/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+
+export const addLeadNote = (id: string, note: string) =>
+  leadRequest<BackendLeadNote>(`/${id}/notes`, { method: "POST", body: JSON.stringify({ note }) });
+
+export const fetchLeadAssignees = () => leadRequest<{ id: string; name: string; email: string }[]>("/assignees");
+
+/** Admin: assign or reassign; a null staffId unassigns. */
+export const assignLeads = (leadIds: string[], staffId: string | null) =>
+  leadRequest<{ updated: number; skipped: number }>("/assign", {
+    method: "POST",
+    body: JSON.stringify({ leadIds, staffId }),
+  });
+
+/** Staff: assign unassigned leads to themselves. */
+export const claimLeads = (leadIds: string[]) =>
+  leadRequest<{ updated: number; skipped: number }>("/claim", { method: "POST", body: JSON.stringify({ leadIds }) });
+
+export const fetchLeadAssignments = (id: string) => leadRequest<LeadAssignmentEntry[]>(`/${id}/assignments`);

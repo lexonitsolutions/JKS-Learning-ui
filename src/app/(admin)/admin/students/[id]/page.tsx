@@ -3,6 +3,7 @@
 import { formatINR, formatINRCompact } from "@/lib/utils/format-money";
 
 import { StudentAiInterviews } from "@/components/admin/student-ai-interviews";
+import { StudentTrackerPanel } from "@/components/admin/student-tracker-panel";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -111,6 +112,7 @@ import { CourseThumbnail } from "@/components/common/course-thumbnail";
 import { MessageStudentModal } from "@/components/admin/message-student-modal";
 import { EditStudentModal } from "@/components/admin/edit-student-modal";
 import { SubmissionFileActions } from "@/components/admin/submission-file-actions";
+import { formatQuestionPrompt } from "@/lib/format-question-prompt";
 
 type HubTabType = "overview" | "qa" | "reviews" | "tools";
 
@@ -313,7 +315,7 @@ function AdminStudentDetailsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "courses" | "invoices" | "assessments" | "timeline" | "course-tasks" | "ai-interviews"
+    "courses" | "invoices" | "assessments" | "timeline" | "course-tasks" | "ai-interviews" | "tracker"
   >("courses");
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1278,9 +1280,9 @@ function AdminStudentDetailsContent() {
                               className="space-y-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-surface-elevated p-4"
                             >
                               <div className="flex items-start justify-between gap-3">
-                                <div className="font-bold text-slate-900 dark:text-white">
+                                <div className="min-w-0 flex-1 whitespace-pre-wrap break-words font-bold leading-relaxed text-slate-900 dark:text-white">
                                   <span className="text-[#2563EB] dark:text-blue-400 mr-1.5">Q{qIdx + 1}.</span>
-                                  {q.prompt}
+                                  {formatQuestionPrompt(q.prompt)}
                                 </div>
                                 <span className="shrink-0 rounded-full bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 text-[10px] font-bold text-[#2563EB] dark:text-blue-300 uppercase">
                                   {assessmentKindLabel(kind)}
@@ -1725,6 +1727,7 @@ function AdminStudentDetailsContent() {
                 { id: "invoices", label: `Invoices & Billing (${student.invoices.length})`, icon: Receipt },
                 { id: "assessments", label: "Academic Dossier", icon: BrainCircuit },
                 { id: "ai-interviews", label: "AI Interviews", icon: BrainCircuit },
+                { id: "tracker", label: "Student Tracker", icon: ClipboardList },
                 { id: "timeline", label: "Audit Timeline", icon: Clock },
                 { id: "course-tasks", label: `Courses Tasks (${courseTasks.length})`, icon: ClipboardList },
               ].map((tab) => {
@@ -1749,6 +1752,7 @@ function AdminStudentDetailsContent() {
             </div>
 
             {activeTab === "ai-interviews" && <StudentAiInterviews studentUserId={student.id} />}
+            {activeTab === "tracker" && <StudentTrackerPanel studentId={student.id} studentName={student.name} />}
 
             {/* TAB 1: ENROLLED COURSES */}
             {activeTab === "courses" && (
@@ -3592,8 +3596,8 @@ function AdminStudentDetailsContent() {
                                   )}
                                 </div>
 
-                                <p className="font-semibold text-slate-900 dark:text-white text-xs">
-                                  {q.prompt}
+                                <p className="whitespace-pre-wrap break-words font-semibold leading-relaxed text-slate-900 dark:text-white text-xs">
+                                  {formatQuestionPrompt(q.prompt)}
                                 </p>
 
                                 {/* Response Content */}

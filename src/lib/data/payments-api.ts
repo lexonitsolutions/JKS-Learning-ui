@@ -36,6 +36,10 @@ export interface StudentFinancialRecord {
   installmentPlan: {
     id: string;
     numberOfInstallments: number;
+    durationMonths?: number | null;
+    frequency?: string;
+    downPaymentRupees?: number;
+    totalRupees?: number;
     status: string;
     items: {
       id: string;
@@ -86,6 +90,9 @@ export interface StudentPersonalSummary {
     installmentPlan: {
       id: string;
       totalRupees: number;
+      downPaymentRupees?: number;
+      durationMonths?: number | null;
+      numberOfInstallments?: number;
       status: string;
       frequency: string;
       items: {
@@ -166,14 +173,10 @@ export const updateStudentFee = (data: {
 
 export const createOrUpdateInstallmentPlan = (data: {
   enrollmentId: string;
-  numberOfInstallments: number;
+  /** 1, 2 or 3 monthly installments. */
+  durationMonths: number;
   downPaymentCents?: number;
-  frequency?: "MONTHLY" | "BIWEEKLY" | "WEEKLY" | "CUSTOM";
-  customSchedule?: {
-    installmentNumber: number;
-    amountCents: number;
-    dueDate: string | Date;
-  }[];
+  firstDueDate?: string;
 }) =>
   request<any>("/payments/admin/installments/plan", {
     method: "POST",

@@ -24,6 +24,9 @@ import {
 } from "@/lib/data/courses-store";
 import { CodingQuestionEditor } from "@/components/admin/coding-question-editor";
 import { toLanguageId } from "@/lib/utils/coding-question";
+import { AssignmentQuestionSources } from "@/components/admin/question-templates/assignment-question-sources";
+import { sectionToTaskQuestion, taskToSectionQuestion } from "@/lib/data/question-convert";
+import type { TaskQuestion } from "@/lib/data/tasks-api";
 
 /** Labels the course builder stores for each language id. */
 const LANGUAGE_LABEL: Record<string, string> = {
@@ -43,6 +46,9 @@ interface VideoAssignmentManagerProps {
   video: VideoItem;
   onUpdate: (updated: VideoItem) => void;
   videoIndexLabel?: string;
+  /** Saved with templates created from this video's questions. */
+  courseId?: string;
+  courseTitle?: string;
 }
 
 type TabType = "interview" | "task" | "quiz";
@@ -51,9 +57,11 @@ export function VideoAssignmentManager({
   video,
   onUpdate,
   videoIndexLabel,
+  courseId,
+  courseTitle,
 }: VideoAssignmentManagerProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabType>("interview");
+  const [activeTab, setActiveTab] = useState<TabType>("quiz");
 
   const interviewCount = (video.interviewQuestions || []).length;
   const hasTask = Boolean(video.task?.title?.trim() || video.task?.description?.trim());
@@ -175,6 +183,19 @@ export function VideoAssignmentManager({
     if (!questions[qIndex]) return;
     questions[qIndex] = { ...questions[qIndex], ...updates };
     updateAssignment({ questions });
+  };
+
+  /** Appends template or AI questions as copies owned by this video. */
+  const importQuizQuestions = (imported: TaskQuestion[]) => {
+    if (imported.length === 0) return;
+    const asg = ensureAssignment();
+    // Untouched blank questions are replaced, written ones are kept.
+    const kept = (asg.questions || []).filter((q) => (q.prompt || "").trim());
+    const added = imported.map(taskToSectionQuestion);
+    updateAssignment({
+      type: kept.length === 0 ? (added[0].type as string) : asg.type,
+      questions: [...kept, ...added],
+    });
   };
 
   const removeQuizQuestion = (qIndex: number) => {
@@ -534,6 +555,21 @@ export function VideoAssignmentManager({
                   </button>
                 </div>
               </div>
+
+              <AssignmentQuestionSources
+                source="COURSE_ASSIGNMENT"
+                defaults={{
+                  title: video.assignment?.title || (video.title ? `${video.title} Quiz` : ""),
+                  description: video.assignment?.description,
+                  courseId,
+                  courseTitle,
+                  topic: video.title,
+                }}
+                getQuestions={() =>
+                  (video.assignment?.questions || []).map((q) => sectionToTaskQuestion(q, video.assignment?.type))
+                }
+                onImport={importQuizQuestions}
+              />
 
               {/* Assessment Meta Config: Title & Passing Marks */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-secondary p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 shadow-2xs">

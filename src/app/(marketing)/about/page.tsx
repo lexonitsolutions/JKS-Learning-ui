@@ -6,6 +6,7 @@ import { AboutJourneyHorizontal } from "@/components/marketing/about/about-journ
 import { AboutBeyondClassroom } from "@/components/marketing/about/about-beyond-classroom";
 import { AboutVisionSection } from "@/components/marketing/about/about-vision-section";
 import { AboutFinalCta } from "@/components/marketing/about/about-final-cta";
+import { VideoShowcase } from "@/components/video/video-showcase";
 
 export const metadata = {
   title: "About JKS Learning — Learn Today. Build Tomorrow.",
@@ -33,6 +34,8 @@ export default function AboutPage() {
 
       {/* 06 — Our Vision */}
       <AboutVisionSection />
+
+      <VideoShowcase placement="ABOUT" eyebrow="Watch" title="JKS Learning on video" className="py-16" />
 
       {/* 07 — Final CTA */}
       <AboutFinalCta />

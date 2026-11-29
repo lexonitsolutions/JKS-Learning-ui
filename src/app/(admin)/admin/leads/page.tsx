@@ -29,8 +29,14 @@ import {
   fetchAdminLeads,
   updateLeadStatus,
   addLeadNote,
+  assignLeads,
+  claimLeads,
+  fetchLeadAssignees,
   type BackendLead,
 } from "@/lib/data/leads-api";
+import { getPerformance } from "@/lib/api/staff-work-api";
+import { fetchSessionUser } from "@/lib/auth/use-mock-auth";
+import { LeadAssignmentHistory } from "@/components/admin/lead-assignment-history";
 
 function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -51,6 +57,36 @@ export default function AdminLeadsPage() {
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
 
+  const [me, setMe] = useState<{ id: string; role: string } | null>(null);
+  const [assignees, setAssignees] = useState<{ id: string; name: string }[]>([]);
+  const [assigneeFilter, setAssigneeFilter] = useState<string>("ALL");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkStaff, setBulkStaff] = useState("");
+  const [assigning, setAssigning] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const isStaffUser = me?.role === "staff";
+  const isAdminUser = me?.role === "admin";
+  /** Staff an administrator has allowed to hand leads to colleagues. */
+  const [mayAssign, setMayAssign] = useState(false);
+
+  useEffect(() => {
+    void fetchSessionUser().then((user) => {
+      if (!user) return;
+      setMe({ id: user.id, role: user.role });
+      if (user.role === "staff") {
+        getPerformance(1)
+          .then((report) => setMayAssign(report.staff[0]?.canAssignLeads === true))
+          .catch(() => undefined);
+      }
+      if (user.role === "admin" || user.role === "staff") {
+        fetchLeadAssignees()
+          .then(setAssignees)
+          .catch((e) => setNotice({ ok: false, text: e instanceof Error ? e.message : "Could not load staff." }));
+      }
+    });
+  }, []);
+
   const loadLeads = useCallback(async () => {
     setLoading(true);
     try {
@@ -67,6 +103,37 @@ export default function AdminLeadsPage() {
     loadLeads();
   }, [loadLeads]);
 
+  /** Staff may only change leads assigned to them; the server enforces this. */
+  const canEdit = (lead: BackendLead) => !isStaffUser || lead.counselorId === me?.id;
+
+  const runAssignment = async (action: () => Promise<{ updated: number; skipped: number }>) => {
+    setAssigning(true);
+    setNotice(null);
+    try {
+      const res = await action();
+      setNotice({
+        ok: true,
+        text: `${res.updated} lead(s) updated${res.skipped ? `, ${res.skipped} unchanged` : ""}.`,
+      });
+      setPicked(new Set());
+      setSelectedLead(null);
+      await loadLeads();
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : "Could not assign the leads." });
+      await loadLeads();
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const togglePicked = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const handleStatusChange = async (leadId: string, newStatus: BackendLead["status"]) => {
     setStatusUpdatingId(leadId);
     try {
@@ -79,6 +146,8 @@ export default function AdminLeadsPage() {
           setSelectedLead((prev) => (prev ? { ...prev, status: newStatus } : null));
         }
       }
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : "Could not update the status." });
     } finally {
       setStatusUpdatingId(null);
     }
@@ -101,6 +170,8 @@ export default function AdminLeadsPage() {
         );
         setNewNoteText("");
       }
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : "Could not add the note." });
     } finally {
       setIsSubmittingNote(false);
     }
@@ -111,7 +182,7 @@ export default function AdminLeadsPage() {
     const total = leads.length;
     const newCount = leads.filter((l) => l.status === "NEW").length;
     const chatbotCount = leads.filter((l) => l.source === "CHATBOT").length;
-    const enrolledCount = leads.filter((l) => l.status === "ENROLLED").length;
+    const enrolledCount = leads.filter((l) => l.status === "CONVERTED").length;
     return { total, newCount, chatbotCount, enrolledCount };
   }, [leads]);
 
@@ -125,14 +196,30 @@ export default function AdminLeadsPage() {
         lead.interestedCourse.toLowerCase().includes(searchTerm.toLowerCase());
 
       const matchesSource =
-        sourceFilter === "ALL" || lead.source === sourceFilter;
+        sourceFilter === "ALL" ||
+        (sourceFilter === "EVENT"
+          ? Boolean(lead.interestedCourse?.startsWith("Event:"))
+          : lead.source === sourceFilter);
 
       const matchesStatus =
         statusFilter === "ALL" || lead.status === statusFilter;
 
-      return matchesSearch && matchesSource && matchesStatus;
+      const matchesAssignee =
+        assigneeFilter === "ALL" ||
+        (assigneeFilter === "UNASSIGNED"
+          ? !lead.counselorId
+          : assigneeFilter === "MINE"
+            ? lead.counselorId === me?.id
+            : lead.counselorId === assigneeFilter);
+
+      return matchesSearch && matchesSource && matchesStatus && matchesAssignee;
     });
-  }, [leads, searchTerm, sourceFilter, statusFilter]);
+  }, [leads, searchTerm, sourceFilter, statusFilter, assigneeFilter, me]);
+
+  // Only leads still on screen can be acted on.
+  const selectable = filteredLeads.filter((l) => (isAdminUser ? true : !l.counselorId));
+  const pickedIds = selectable.filter((l) => picked.has(l.id)).map((l) => l.id);
+  const allPicked = selectable.length > 0 && pickedIds.length === selectable.length;
 
   return (
     <>
@@ -203,7 +290,7 @@ export default function AdminLeadsPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
@@ -212,9 +299,17 @@ export default function AdminLeadsPage() {
               <option value="ALL">All Sources</option>
               <option value="CHATBOT">🤖 AI Chatbot</option>
               <option value="WEBSITE">🌐 Website Form</option>
+              <option value="EVENT">🎟️ Event Registration</option>
               <option value="META_ADS">📱 Meta Ads</option>
               <option value="GOOGLE_ADS">🔍 Google Ads</option>
               <option value="WALK_IN">🚶 Walk-In</option>
+              <option value="PHONE_CALL">📞 Phone Call</option>
+              <option value="WHATSAPP">💬 WhatsApp</option>
+              <option value="REFERRAL">🤝 Referral</option>
+              <option value="SOCIAL_MEDIA">📣 Social Media</option>
+              <option value="ENQUIRY">❓ General Enquiry</option>
+              <option value="COURSE_REGISTRATION">🎓 Course Registration</option>
+              <option value="MANUAL">✍️ Added Manually</option>
             </select>
 
             <select
@@ -224,10 +319,25 @@ export default function AdminLeadsPage() {
             >
               <option value="ALL">All Statuses</option>
               <option value="NEW">🔴 New (Uncontacted)</option>
-              <option value="CONTACTED">🟡 Contacted</option>
-              <option value="INTERESTED">🔵 Interested</option>
-              <option value="ENROLLED">🟢 Enrolled</option>
-              <option value="DROPPED">⚪ Dropped</option>
+              <option value="ASSIGNED">🟡 Assigned</option>
+              <option value="FOLLOW_UP">🔵 Follow-up</option>
+              <option value="DEMO_SCHEDULED">🟣 Demo scheduled</option>
+              <option value="CONVERTED">🟢 Converted</option>
+              <option value="LOST">⚪ Lost</option>
+            </select>
+
+            <select
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              aria-label="Filter by assigned staff"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-elevated px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none focus:border-blue-600"
+            >
+              <option value="ALL">{isStaffUser ? "Mine & unassigned" : "All owners"}</option>
+              {isStaffUser && <option value="MINE">My leads</option>}
+              <option value="UNASSIGNED">Unassigned</option>
+              {assignees.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
             </select>
 
             <button
@@ -241,6 +351,69 @@ export default function AdminLeadsPage() {
           </div>
         </div>
 
+        {notice && (
+          <div
+            role={notice.ok ? "status" : "alert"}
+            className={`rounded-xl border p-3 text-xs font-semibold ${
+              notice.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+            }`}
+          >
+            {notice.text}
+          </div>
+        )}
+
+        {pickedIds.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-xs dark:border-blue-900/60 dark:bg-blue-950/40">
+            <span className="font-bold text-slate-900 dark:text-white">{pickedIds.length} selected</span>
+            {isAdminUser ? (
+              <>
+                <select
+                  value={bulkStaff}
+                  onChange={(e) => setBulkStaff(e.target.value)}
+                  aria-label="Staff member to assign"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 dark:border-slate-700 dark:bg-surface-elevated dark:text-slate-200"
+                >
+                  <option value="">Choose staff…</option>
+                  {assignees.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!bulkStaff || assigning}
+                  onClick={() => runAssignment(() => assignLeads(pickedIds, bulkStaff))}
+                  className="rounded-lg bg-[#2563EB] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+                >
+                  Assign
+                </button>
+                <button
+                  type="button"
+                  disabled={assigning}
+                  onClick={() => runAssignment(() => assignLeads(pickedIds, null))}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:bg-surface-elevated dark:text-slate-200"
+                >
+                  Unassign
+                </button>
+                {assignees.length === 0 && <span className="text-slate-500">Add staff accounts under Staff first.</span>}
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={assigning}
+                onClick={() => runAssignment(() => claimLeads(pickedIds))}
+                className="rounded-lg bg-[#2563EB] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+              >
+                Assign to me
+              </button>
+            )}
+            <button type="button" onClick={() => setPicked(new Set())} className="font-semibold text-slate-500 underline">
+              Clear
+            </button>
+          </div>
+        )}
+
         {/* Leads Table Container */}
         <Reveal>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-surface-secondary shadow-sm">
@@ -248,10 +421,21 @@ export default function AdminLeadsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/75 dark:bg-surface-elevated/75 font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[10.5px]">
                   <tr>
-                    <th className="py-3.5 pl-4 pr-2">Student &amp; Contact</th>
+                    <th className="w-8 py-3.5 pl-4">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all leads shown"
+                        checked={allPicked}
+                        disabled={selectable.length === 0}
+                        onChange={() => setPicked(allPicked ? new Set() : new Set(selectable.map((l) => l.id)))}
+                        className="accent-[#2563EB]"
+                      />
+                    </th>
+                    <th className="py-3.5 pl-2 pr-2">Student &amp; Contact</th>
                     <th className="px-3 py-3.5">Interested Course</th>
                     <th className="px-3 py-3.5">Source</th>
                     <th className="px-3 py-3.5">Status</th>
+                    <th className="px-3 py-3.5">Assigned To</th>
                     <th className="px-3 py-3.5">Date &amp; Time</th>
                     <th className="py-3.5 pl-3 pr-4 text-right">Quick Actions</th>
                   </tr>
@@ -259,14 +443,14 @@ export default function AdminLeadsPage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300 font-medium">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-slate-400">
                         <RefreshCw className="mx-auto h-6 w-6 animate-spin text-blue-600 mb-2" />
                         Loading incoming leads &amp; CRM pipeline...
                       </td>
                     </tr>
                   ) : filteredLeads.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-slate-400">
                         <MessageSquare className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
                         No inquiries found matching your filters.
                       </td>
@@ -280,8 +464,19 @@ export default function AdminLeadsPage() {
                           className="hover:bg-slate-50/60 dark:hover:bg-surface-elevated/40 transition-colors cursor-pointer"
                           onClick={() => setSelectedLead(lead)}
                         >
+                          <td className="py-3.5 pl-4" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${lead.name}`}
+                              checked={picked.has(lead.id) && selectable.includes(lead)}
+                              disabled={!selectable.includes(lead)}
+                              onChange={() => togglePicked(lead.id)}
+                              className="accent-[#2563EB]"
+                            />
+                          </td>
+
                           {/* Student & Contact */}
-                          <td className="py-3.5 pl-4 pr-2">
+                          <td className="py-3.5 pl-2 pr-2">
                             <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                               {lead.name}
                             </div>
@@ -305,7 +500,12 @@ export default function AdminLeadsPage() {
 
                           {/* Source */}
                           <td className="px-3 py-3.5">
-                            {lead.source === "CHATBOT" ? (
+                            {lead.interestedCourse?.startsWith("Event:") ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
+                                <Globe className="h-3 w-3" />
+                                <span>Event Registration</span>
+                              </span>
+                            ) : lead.source === "CHATBOT" ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 dark:bg-cyan-950/50 border border-cyan-200 dark:border-cyan-800 px-2 py-0.5 text-[10.5px] font-bold text-cyan-700 dark:text-cyan-300">
                                 <Bot className="h-3 w-3" />
                                 <span>AI Chatbot</span>
@@ -317,7 +517,7 @@ export default function AdminLeadsPage() {
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-surface-elevated px-2 py-0.5 text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
-                                {lead.source}
+                                {lead.source.replace(/_/g, " ")}
                               </span>
                             )}
                           </td>
@@ -326,28 +526,51 @@ export default function AdminLeadsPage() {
                           <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
                             <select
                               value={lead.status}
-                              disabled={statusUpdatingId === lead.id}
+                              disabled={statusUpdatingId === lead.id || !canEdit(lead)}
+                              title={canEdit(lead) ? undefined : "Assign this lead to yourself to update it"}
+                              aria-label={`Status of ${lead.name}`}
                               onChange={(e) =>
                                 handleStatusChange(lead.id, e.target.value as BackendLead["status"])
                               }
-                              className={`rounded-lg border px-2 py-1 text-[11px] font-bold outline-none cursor-pointer transition-colors ${
+                              className={`rounded-lg border px-2 py-1 text-[11px] font-bold outline-none cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                                 lead.status === "NEW"
                                   ? "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-300"
-                                  : lead.status === "CONTACTED"
+                                  : lead.status === "ASSIGNED"
                                   ? "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300"
-                                  : lead.status === "INTERESTED"
+                                  : lead.status === "FOLLOW_UP" || lead.status === "DEMO_SCHEDULED"
                                   ? "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/50 dark:border-blue-800 dark:text-blue-300"
-                                  : lead.status === "ENROLLED"
+                                  : lead.status === "CONVERTED"
                                   ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300"
                                   : "bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
                               }`}
                             >
                               <option value="NEW">NEW</option>
-                              <option value="CONTACTED">CONTACTED</option>
-                              <option value="INTERESTED">INTERESTED</option>
-                              <option value="ENROLLED">ENROLLED</option>
-                              <option value="DROPPED">DROPPED</option>
+                              <option value="ASSIGNED">ASSIGNED</option>
+                              <option value="FOLLOW_UP">FOLLOW UP</option>
+                              <option value="DEMO_SCHEDULED">DEMO SCHEDULED</option>
+                              <option value="CONVERTED">CONVERTED</option>
+                              <option value="LOST">LOST</option>
                             </select>
+                          </td>
+
+                          {/* Assigned staff */}
+                          <td className="px-3 py-3.5 text-[11px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            {lead.counselor ? (
+                              <span className="font-bold text-slate-800 dark:text-slate-200">
+                                {lead.counselorId === me?.id ? "You" : lead.counselor.name}
+                              </span>
+                            ) : isStaffUser ? (
+                              <button
+                                type="button"
+                                disabled={assigning}
+                                onClick={() => runAssignment(() => claimLeads([lead.id]))}
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-bold text-[#2563EB] hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300"
+                              >
+                                Assign to me
+                              </button>
+                            ) : (
+                              <span className="italic text-slate-400">Unassigned</span>
+                            )}
                           </td>
 
                           {/* Date & Time */}
@@ -494,6 +717,44 @@ export default function AdminLeadsPage() {
                   </a>
                 </div>
 
+                {/* Ownership */}
+                <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      Assigned to: {selectedLead.counselor ? selectedLead.counselor.name : "Nobody"}
+                    </span>
+                    {(isAdminUser ||
+                      (mayAssign && (!selectedLead.counselorId || selectedLead.counselorId === me?.id))) && (
+                      <select
+                        value={selectedLead.counselorId ?? ""}
+                        disabled={assigning}
+                        aria-label="Assign this lead"
+                        onChange={(e) => runAssignment(() => assignLeads([selectedLead.id], e.target.value || null))}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 dark:border-slate-700 dark:bg-surface-elevated dark:text-slate-200"
+                      >
+                        <option value="">Unassigned</option>
+                        {selectedLead.counselor && !assignees.some((s) => s.id === selectedLead.counselorId) && (
+                          <option value={selectedLead.counselorId!}>{selectedLead.counselor.name}</option>
+                        )}
+                        {assignees.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    )}
+                    {isStaffUser && !selectedLead.counselorId && (
+                      <button
+                        type="button"
+                        disabled={assigning}
+                        onClick={() => runAssignment(() => claimLeads([selectedLead.id]))}
+                        className="rounded-lg bg-[#2563EB] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+                      >
+                        Assign to me
+                      </button>
+                    )}
+                  </div>
+                  {canEdit(selectedLead) && <LeadAssignmentHistory key={selectedLead.id} leadId={selectedLead.id} />}
+                </div>
+
                 {/* Notes & Activity Log */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -504,7 +765,7 @@ export default function AdminLeadsPage() {
                   </div>
 
                   {/* Add Note Form */}
-                  <form onSubmit={handleAddNote} className="flex gap-2">
+                  <form onSubmit={handleAddNote} className={canEdit(selectedLead) ? "flex gap-2" : "hidden"}>
                     <input
                       type="text"
                       placeholder="Add an internal counselor note..."

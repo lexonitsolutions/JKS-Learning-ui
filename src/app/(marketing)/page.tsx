@@ -7,12 +7,12 @@ import { LearningJourney } from "@/components/marketing/learning-journey";
 import { AnimatedScoreBar } from "@/components/marketing/animated-score-bar";
 import { CountUpStat } from "@/components/marketing/count-up-stat";
 import { TestimonialWall } from "@/components/marketing/testimonial-wall";
+import { VideoShowcase } from "@/components/video/video-showcase";
 import { NetworkBackground } from "@/components/three/network-background";
 import { MagneticButton } from "@/components/interactions/magnetic-button";
 import { MockHeadingCharacter } from "@/components/marketing/mock-heading-character";
 import { Reveal } from "@/lib/motion/reveal";
 import { fetchDbCourses } from "@/lib/data/courses";
-import { HOMEPAGE_TESTIMONIALS } from "@/lib/data/testimonials";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -217,8 +217,9 @@ export default async function HomePage() {
           </Link>
         </Reveal>
         <Reveal variant="scale-in">
-          <TestimonialWall testimonials={HOMEPAGE_TESTIMONIALS} />
+          <TestimonialWall />
         </Reveal>
+        <VideoShowcase placement="HOME" className="mt-14 !px-0" />
       </section>
 
       {/* Final CTA */}
