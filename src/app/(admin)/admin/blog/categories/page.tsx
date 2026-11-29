@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -20,6 +21,7 @@ const inputCls =
 const card = "rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-surface-secondary/90";
 
 export default function BlogTaxonomyPage() {
+  const isStaff = useIsStaff();
   const [cats, setCats] = useState<AdminCategory[] | null>(null);
   const [tags, setTags] = useState<{ tag: string; count: number }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,13 +115,15 @@ export default function BlogTaxonomyPage() {
                       <div className="truncate text-xs text-slate-500">/{c.slug} · {c.articleCount} article{c.articleCount === 1 ? "" : "s"}</div>
                     </div>
                     <button onClick={() => startEdit(c)} aria-label={`Rename ${c.name}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>
-                    <button
+                    {!isStaff && (
+<button
                       onClick={() => window.confirm(`Delete the category "${c.name}"?`) && guarded(() => adminDeleteCategory(c.id))}
                       aria-label={`Delete ${c.name}`}
                       className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+)}
                   </li>
                 ))}
               </ul>
@@ -142,7 +146,9 @@ export default function BlogTaxonomyPage() {
                     <li key={t.tag} className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-3 pr-1.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       #{t.tag} <span className="font-normal text-slate-400">{t.count}</span>
                       <button aria-label={`Rename ${t.tag}`} onClick={() => { setRenaming(t.tag); setRenameTo(t.tag); }} className="rounded-full p-1 hover:bg-white dark:hover:bg-slate-700"><Pencil className="h-3 w-3" /></button>
-                      <button aria-label={`Remove ${t.tag}`} onClick={() => window.confirm(`Remove "${t.tag}" from ${t.count} article(s)?`) && guarded(() => adminDeleteTag(t.tag))} className="rounded-full p-1 text-rose-600 hover:bg-white dark:hover:bg-slate-700"><X className="h-3 w-3" /></button>
+                      {!isStaff && (
+<button aria-label={`Remove ${t.tag}`} onClick={() => window.confirm(`Remove "${t.tag}" from ${t.count} article(s)?`) && guarded(() => adminDeleteTag(t.tag))} className="rounded-full p-1 text-rose-600 hover:bg-white dark:hover:bg-slate-700"><X className="h-3 w-3" /></button>
+)}
                     </li>
                   ),
                 )}

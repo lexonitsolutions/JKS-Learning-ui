@@ -17,6 +17,10 @@ export interface SyllabusTemplate {
   modules: SyllabusModuleItem[];
   sections?: any;
   createdById?: string | null;
+  prerequisites?: string[];
+  durationWeeks?: number | null;
+  status?: string | null;
+  version?: number | null;
   createdAt: string;
   updatedAt: string;
   _count?: {

@@ -1,8 +1,9 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, Ban, Eye, Loader2, Pencil, Plus, Search, Send, Star, Trash2, Undo2 } from "lucide-react";
+import { Archive, Ban, Eye, Loader2, MessageCircle, Pencil, Plus, Search, Send, Star, Trash2, Undo2 } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { ExpiredBadge, formatDate } from "@/components/jobs/job-ui";
 import {
@@ -33,6 +34,7 @@ const iconBtn =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
 
 export default function AdminJobsPage() {
+  const isStaff = useIsStaff();
   const [tab, setTab] = useState<"" | JobStatus>("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -158,6 +160,18 @@ export default function AdminJobsPage() {
                             {(j.status === "DRAFT" || j.status === "EXPIRED" || j.status === "ARCHIVED") && (
                               <button disabled={busy} onClick={() => run(j, () => adminJobAction(j.id, "publish"))} className={`${iconBtn} text-emerald-700`} aria-label="Publish" title="Publish"><Send className="h-3.5 w-3.5" /></button>
                             )}
+                            {j.status === "PUBLISHED" && !j.isExpired && (
+                              <a
+                                className={iconBtn}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                href={`https://wa.me/?text=${encodeURIComponent(`${j.title} at ${j.companyName}. Details and how to apply on JKS Learning: ${window.location.origin}/dashboard/jobs`)}`}
+                                aria-label="Share on WhatsApp"
+                                title="Share on WhatsApp"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </a>
+                            )}
                             {j.status === "PUBLISHED" && (
                               <button disabled={busy} onClick={() => run(j, () => adminJobAction(j.id, "draft"))} className={iconBtn} aria-label="Unpublish to draft" title="Unpublish to draft"><Undo2 className="h-3.5 w-3.5" /></button>
                             )}
@@ -170,7 +184,7 @@ export default function AdminJobsPage() {
                             {j.status !== "ARCHIVED" && (
                               <button disabled={busy} onClick={() => run(j, () => adminJobAction(j.id, "archive"))} className={iconBtn} aria-label="Archive" title="Archive"><Archive className="h-3.5 w-3.5" /></button>
                             )}
-                            {j.status !== "PUBLISHED" && (
+                            {j.status !== "PUBLISHED" && !isStaff && (
                               <button
                                 disabled={busy}
                                 onClick={() => {

@@ -53,6 +53,7 @@ export interface IndividualTask {
   courseTitle?: string;
   assignedStudentId?: string;
   assignedStudentEmail: string;
+  assignedStudentName?: string;
   dueDate?: string;
   requiredFiles?: string;
   questions?: TaskQuestion[];

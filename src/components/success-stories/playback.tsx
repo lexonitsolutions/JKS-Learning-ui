@@ -13,6 +13,9 @@ interface PlaybackApi {
 
 const PlaybackContext = createContext<PlaybackApi | null>(null);
 
+/** For shared components that also appear outside the Success Stories page. */
+export const OptionalPlaybackContext = PlaybackContext;
+
 /**
  * Single source of truth for which story video may play inline. Opening the
  * full-screen modal clears the slot so nothing plays behind it.

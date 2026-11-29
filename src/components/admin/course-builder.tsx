@@ -54,6 +54,9 @@ import { apiFetch } from "@/lib/api/base-url";
 import { fetchInstructors } from "@/lib/auth/use-mock-auth";
 import { InAppVideoPlayer } from "@/components/ui/in-app-video-player";
 import { CourseThumbnailUploader } from "@/components/admin/course-thumbnail-uploader";
+import { AssignmentQuestionSources } from "@/components/admin/question-templates/assignment-question-sources";
+import { sectionToTaskQuestion, taskToSectionQuestion } from "@/lib/data/question-convert";
+import type { TaskQuestion } from "@/lib/data/tasks-api";
 import {
   requestDirectUploadTicket,
   uploadVideoToBunnyStream,
@@ -1116,6 +1119,26 @@ function CourseBuilderContent({ workspace }: { workspace: CourseBuilderWorkspace
         setTimeout(() => el.classList.remove("ring-2", "ring-[#2563EB]"), 1800);
       }
     }, 120);
+  };
+
+  /** Appends imported (template or AI) questions as copies owned by this course. */
+  const importQuestionsIntoAssignment = (sectionIndex: number, imported: TaskQuestion[]) => {
+    setSections((current) =>
+      current.map((sec, idx) => {
+        if (idx !== sectionIndex || !sec.assignment || imported.length === 0) return sec;
+        // The untouched placeholder question is replaced, written ones are kept.
+        const kept = (sec.assignment.questions || []).filter((q) => (q.prompt || "").trim());
+        const added = imported.map(taskToSectionQuestion);
+        return {
+          ...sec,
+          assignment: {
+            ...sec.assignment,
+            type: kept.length === 0 ? (added[0].type as string) : sec.assignment.type,
+            questions: [...kept, ...added],
+          },
+        };
+      }),
+    );
   };
 
   const removeQuestionFromAssignment = (sectionIndex: number, questionIndex: number) => {
@@ -2501,6 +2524,8 @@ function CourseBuilderContent({ workspace }: { workspace: CourseBuilderWorkspace
                                         <VideoAssignmentManager
                                           video={vid}
                                           videoIndexLabel={`Video ${vidIdx + 1}`}
+                                          courseId={existingCourseId ?? undefined}
+                                          courseTitle={title}
                                           onUpdate={(updatedVid) => {
                                             const updated = [...sections];
                                             updated[secIdx].subsections![subIdx].videos[vidIdx] = updatedVid;
@@ -2777,6 +2802,8 @@ function CourseBuilderContent({ workspace }: { workspace: CourseBuilderWorkspace
                               <VideoAssignmentManager
                                 video={vid}
                                 videoIndexLabel={`Video ${vidIdx + 1}`}
+                                courseId={existingCourseId ?? undefined}
+                                courseTitle={title}
                                 onUpdate={(updatedVid) => {
                                   const updated = [...sections];
                                   updated[secIdx].directVideos![vidIdx] = updatedVid;
@@ -2940,6 +2967,22 @@ function CourseBuilderContent({ workspace }: { workspace: CourseBuilderWorkspace
 
                             {/* Questions */}
                             <div className="space-y-2 pt-2">
+                              <AssignmentQuestionSources
+                                source="COURSE_ASSIGNMENT"
+                                defaults={{
+                                  title: section.assignment.title,
+                                  description: section.assignment.description,
+                                  courseId: existingCourseId ?? undefined,
+                                  courseTitle: title,
+                                  topic: section.title,
+                                }}
+                                getQuestions={() =>
+                                  (section.assignment?.questions || []).map((q) =>
+                                    sectionToTaskQuestion(q, section.assignment?.type),
+                                  )
+                                }
+                                onImport={(imported) => importQuestionsIntoAssignment(secIdx, imported)}
+                              />
                               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                                 <span>Assessment Questions ({(section.assignment.questions || []).length})</span>
                                 <button

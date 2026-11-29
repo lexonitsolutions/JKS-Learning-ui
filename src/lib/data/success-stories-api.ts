@@ -185,3 +185,6 @@ export const adminVideoStatus = (videoId: string) =>
   request<{ videoId: string; status: string; ready: boolean; durationSeconds: number; thumbnailUrl: string }>(
     `/admin/success-stories/video-status/${encodeURIComponent(videoId)}`,
   );
+
+/** Seeded sample stories name a "Demo ..." company; they are kept off review walls. */
+export const isSampleStory = (s: { company?: string | null }) => /^demo\b/i.test(s.company?.trim() ?? "");

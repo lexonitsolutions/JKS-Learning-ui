@@ -239,7 +239,7 @@ export function DashboardTopbar({
                   </h1>
                 )}
                 {subtitle && (
-                  <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400 line-clamp-1 hidden sm:block sm:text-sm">
+                  <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400 hidden truncate sm:block sm:text-sm">
                     {subtitle}
                   </p>
                 )}

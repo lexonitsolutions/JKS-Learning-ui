@@ -8,6 +8,13 @@ const PROTECTED_ADMIN_PREFIX = "/admin";
 const PROTECTED_HEAD_PREFIX = "/head";
 const PROTECTED_STAFF_PREFIX = "/staff";
 
+// Admin pages that staff share. The API still checks every request.
+const STAFF_ADMIN_PATHS = ["/admin/events", "/admin/blog", "/admin/jobs", "/admin/success-stories", "/admin/syllabus", "/admin/courses"];
+const STAFF_BLOCKED_PATHS = ["/admin/blog/permissions"];
+const within = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
+const isStaffAdminPath = (pathname: string) =>
+  STAFF_ADMIN_PATHS.some((p) => within(pathname, p)) && !STAFF_BLOCKED_PATHS.some((p) => within(pathname, p));
+
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -53,7 +60,7 @@ export default function proxy(request: NextRequest) {
       const home =
         session.role === "instructor" ? "/instructor" : session.role === "head" ? "/head" : session.role === "staff" ? "/staff" : "/dashboard";
 
-      if (isAdminRoute && !isAdmin) {
+      if (isAdminRoute && !isAdmin && !(session.role === "staff" && isStaffAdminPath(pathname))) {
         return NextResponse.redirect(new URL(home, request.url));
       }
 

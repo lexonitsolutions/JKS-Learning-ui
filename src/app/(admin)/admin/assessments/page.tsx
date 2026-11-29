@@ -13,6 +13,7 @@ import {
   User,
   Search,
   RefreshCw,
+  ArrowLeft,
   FileText,
   AlertCircle,
   ShieldCheck,
@@ -42,17 +43,41 @@ import { CreateTaskModal } from "@/components/admin/create-task-modal";
 import { ReviewTaskModal } from "@/components/admin/review-task-modal";
 import { AddStudentsModal } from "@/components/admin/add-students-modal";
 import { AiAssessmentTemplates } from "@/components/admin/ai-assessment-templates";
+import { AssessmentOverview } from "@/components/admin/assessment-overview";
+import { SaveTemplateButton } from "@/components/admin/question-templates/save-template-dialog";
+import { groupAssessments, type AssessmentGroup } from "@/lib/data/assessment-groups";
+import { normalizeTaskQuestion } from "@/lib/data/tasks-api";
+
+function matchesGroupStatus(g: AssessmentGroup, status: string) {
+  if (status === "PENDING") return g.pending > 0;
+  if (status === "SUBMITTED") return g.awaitingReview > 0;
+  if (status === "COMPLETED") return g.status === "COMPLETED";
+  return true;
+}
 
 export default function AdminAssessmentsPage() {
   const [tasks, setTasks] = useState<IndividualTask[]>([]);
   const [reusableList, setReusableList] = useState<ReusableAssessment[]>([]);
   const [activeView, setActiveView] = useState<"ASSIGNMENTS" | "TEMPLATES" | "AI">("ASSIGNMENTS");
   
+  /** The assessment whose students are being inspected; null shows the overview. */
+  const [openKey, setOpenKey] = useState<string | null>(null);
+
   useEffect(() => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === "ai") {
-      setActiveView("AI");
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "ai") setActiveView("AI");
+    setOpenKey(params.get("assessment"));
   }, []);
+
+  const openAssessment = (key: string | null) => {
+    setOpenKey(key);
+    setStatusFilter("ALL");
+    setSearchQuery("");
+    const url = new URL(window.location.href);
+    if (key) url.searchParams.set("assessment", key);
+    else url.searchParams.delete("assessment");
+    window.history.replaceState(null, "", url.toString());
+  };
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -113,38 +138,58 @@ export default function AdminAssessmentsPage() {
     return "PENDING";
   };
 
+  const groups = useMemo(() => groupAssessments(tasks), [tasks]);
+  const openGroup = openKey ? groups.find((g) => g.key === openKey) ?? null : null;
+
   // Derived Metrics from live DB tasks
   const totalTasks = tasks.length;
   const pendingCount = tasks.filter((t) => getNormalizedAdminStatus(t.status, t.submission) === "PENDING").length;
   const submittedCount = tasks.filter((t) => getNormalizedAdminStatus(t.status, t.submission) === "SUBMITTED").length;
   const completedCount = tasks.filter((t) => getNormalizedAdminStatus(t.status, t.submission) === "COMPLETED").length;
 
+  // Status tab counts follow what is on screen: assessments, or one assessment's students.
+  const scopedCount = (status: string) =>
+    openGroup
+      ? openGroup.tasks.filter((t) => status === "ALL" || getNormalizedAdminStatus(t.status, t.submission) === status).length
+      : groups.filter((g) => matchesGroupStatus(g, status)).length;
+
   // Distinct courses for dropdown filter
   const uniqueCourses = useMemo(() => {
     const set = new Set<string>();
-    tasks.forEach((t) => {
-      if (t.courseTitle) set.add(t.courseTitle);
-    });
+    groups.forEach((g) => set.add(g.courseTitle));
     return Array.from(set).sort();
-  }, [tasks]);
+  }, [groups]);
+
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return groups.filter(
+      (g) =>
+        matchesGroupStatus(g, statusFilter) &&
+        (selectedCourse === "ALL" || g.courseTitle === selectedCourse) &&
+        (!q ||
+          g.title.toLowerCase().includes(q) ||
+          g.courseTitle.toLowerCase().includes(q) ||
+          g.tasks.some(
+            (t) => t.assignedStudentEmail?.toLowerCase().includes(q) || t.assignedStudentName?.toLowerCase().includes(q),
+          )),
+    );
+  }, [groups, statusFilter, selectedCourse, searchQuery]);
 
   // Filtered List with course and student search
   const filteredTasks = useMemo(() => {
-    let list = tasks;
+    let list = openGroup ? openGroup.tasks : [];
 
     if (statusFilter !== "ALL") {
       list = list.filter((t) => getNormalizedAdminStatus(t.status, t.submission) === statusFilter);
-    }
-
-    if (selectedCourse !== "ALL") {
-      list = list.filter((t) => t.courseTitle === selectedCourse);
     }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter((t) => {
         const titleMatch = t.title.toLowerCase().includes(q);
-        const emailMatch = t.assignedStudentEmail.toLowerCase().includes(q);
+        const emailMatch =
+          (t.assignedStudentEmail || "").toLowerCase().includes(q) ||
+          (t.assignedStudentName || "").toLowerCase().includes(q);
         const idMatch = t.assignedStudentId ? t.assignedStudentId.toLowerCase().includes(q) : false;
         const courseMatch = t.courseTitle ? t.courseTitle.toLowerCase().includes(q) : false;
         const descMatch = t.description ? t.description.toLowerCase().includes(q) : false;
@@ -153,7 +198,7 @@ export default function AdminAssessmentsPage() {
     }
 
     return list;
-  }, [tasks, statusFilter, selectedCourse, searchQuery]);
+  }, [openGroup, statusFilter, searchQuery]);
 
   const handleOpenAssignModal = (tpl?: ReusableAssessment, isReuse?: boolean) => {
     if (tpl && (tpl.questions?.length || 0) === 0) {
@@ -222,7 +267,7 @@ export default function AdminAssessmentsPage() {
     <>
       <DashboardTopbar
         title="Assessments & Student Assignments"
-        subtitle="Create reusable assessments once, assign to multiple students at once, and evaluate individual submissions."
+        subtitle="Create, assign and review assessments."
         userInitials="AD"
       />
 
@@ -248,7 +293,7 @@ export default function AdminAssessmentsPage() {
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
               }`}
             >
-              Student Attempts &amp; Reviews ({totalTasks})
+              Assessments ({groups.length})
             </button>
             <button
               type="button"
@@ -270,7 +315,7 @@ export default function AdminAssessmentsPage() {
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
               }`}
             >
-              AI Assessments
+              Question Templates
             </button>
           </div>
 
@@ -432,7 +477,20 @@ export default function AdminAssessmentsPage() {
                       Assigned <span className="font-bold text-slate-700 dark:text-slate-300">{tpl.timesAssigned}</span> time(s)
                     </span>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {(tpl.questions?.length || 0) > 0 && (
+                        <SaveTemplateButton
+                          source="ASSESSMENT"
+                          label="Template"
+                          defaults={{
+                            title: tpl.title,
+                            description: tpl.description,
+                            courseId: tpl.courseId,
+                            courseTitle: tpl.courseTitle,
+                          }}
+                          getQuestions={() => (tpl.questions ?? []).map((q, i) => normalizeTaskQuestion(q, i))}
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => handleDeleteTemplate(tpl)}
@@ -464,13 +522,67 @@ export default function AdminAssessmentsPage() {
         ) : (
           /* STUDENT ASSIGNMENTS & ATTEMPTS VIEW */
           <div className="space-y-4">
+            {openGroup && (
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-surface-secondary">
+                <button
+                  type="button"
+                  onClick={() => openAssessment(null)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> All assessments
+                </button>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-black text-slate-900 dark:text-white">{openGroup.title}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {openGroup.courseTitle} · {openGroup.type} · Created{" "}
+                      {new Date(openGroup.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <SaveTemplateButton
+                      source="ASSESSMENT"
+                      defaults={{
+                        title: openGroup.title,
+                        description: openGroup.tasks[0]?.description,
+                        courseId: openGroup.tasks[0]?.courseId,
+                        courseTitle: openGroup.tasks[0]?.courseTitle,
+                      }}
+                      getQuestions={() => (openGroup.tasks[0]?.questions ?? []).map((q, i) => normalizeTaskQuestion(q, i))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAddStudentsTask(openGroup.tasks[0])}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add students
+                    </button>
+                  </div>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {[
+                    ["Assigned", openGroup.assigned],
+                    ["Completed", openGroup.completed],
+                    ["Pending", openGroup.pending],
+                    ["Completion", `${openGroup.completionPercent}%`],
+                    ["Average score", openGroup.averageScore === null ? "—" : `${openGroup.averageScore}/100`],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-surface-elevated">
+                      <dt className="text-[10.5px] font-semibold text-slate-500">{label}</dt>
+                      <dd className="text-lg font-black text-slate-900 dark:text-white">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
             {/* Search and Filters Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by student email, task, or course..."
+                  placeholder={openGroup ? "Search students by name or email..." : "Search by assessment, course, or student..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-elevated pl-9 pr-4 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-[#2563EB] transition-all"
@@ -479,7 +591,7 @@ export default function AdminAssessmentsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* Course Dropdown Filter */}
-                <div className="relative">
+                <div className={openGroup ? "hidden" : "relative"}>
                   <select
                     value={selectedCourse}
                     onChange={(e) => setSelectedCourse(e.target.value)}
@@ -497,10 +609,10 @@ export default function AdminAssessmentsPage() {
                 {/* Filter Tabs */}
                 <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-elevated p-1 shadow-xs overflow-x-auto">
                   {[
-                    { id: "ALL", label: `All (${totalTasks})` },
-                    { id: "PENDING", label: `Pending (${pendingCount})` },
-                    { id: "SUBMITTED", label: `Submitted (${submittedCount})` },
-                    { id: "COMPLETED", label: `Completed (${completedCount})` },
+                    { id: "ALL", label: `All (${scopedCount("ALL")})` },
+                    { id: "PENDING", label: `Pending (${scopedCount("PENDING")})` },
+                    { id: "SUBMITTED", label: `${openGroup ? "Submitted" : "Needs review"} (${scopedCount("SUBMITTED")})` },
+                    { id: "COMPLETED", label: `Completed (${scopedCount("COMPLETED")})` },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -521,6 +633,19 @@ export default function AdminAssessmentsPage() {
 
             {/* RESPONSIVE TABLE & CARD CONTAINER */}
             <div className="rounded-2xl border border-white/70 bg-white/80 p-3 sm:p-5 shadow-[0_8px_30px_rgb(20,50,100,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-surface-secondary dark:shadow-none overflow-hidden">
+              {!openGroup ? (
+                <AssessmentOverview
+                  groups={filteredGroups}
+                  loading={isLoading}
+                  emptyMessage={
+                    groups.length > 0
+                      ? "No assessments match your filters."
+                      : "Click 'Create & Assign Assessment' above to assign to students."
+                  }
+                  onOpen={openAssessment}
+                />
+              ) : (
+              <>
               {/* DESKTOP TABLE VIEW (Visible on md and larger) */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs table-fixed">
@@ -581,6 +706,7 @@ export default function AdminAssessmentsPage() {
                               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
                                 <User className="h-3 w-3 text-[#2563EB] dark:text-blue-400 shrink-0" />
                                 <span className="font-semibold text-slate-700 dark:text-slate-300 truncate">
+                                  {task.assignedStudentName ? `${task.assignedStudentName} · ` : ""}
                                   {task.assignedStudentEmail}
                                 </span>
                                 {questionsCount > 0 && (
@@ -626,6 +752,11 @@ export default function AdminAssessmentsPage() {
                                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
                                   <Clock className="h-2.5 w-2.5" /> Pending
                                 </span>
+                              )}
+                              {task.submission?.submittedAt && (
+                                <div className="mt-1 text-[10px] text-slate-400">
+                                  Submitted {new Date(task.submission.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                                </div>
                               )}
                             </td>
 
@@ -766,7 +897,11 @@ export default function AdminAssessmentsPage() {
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
-                          <span className="truncate max-w-[200px]">{task.courseTitle || "General Track"}</span>
+                          <span className="truncate max-w-[200px]">
+                            {task.submission?.submittedAt
+                              ? `Submitted ${new Date(task.submission.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
+                              : task.courseTitle || "General Track"}
+                          </span>
                           {task.dueDate && (
                             <span>Due: {new Date(task.dueDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
                           )}
@@ -831,6 +966,8 @@ export default function AdminAssessmentsPage() {
                   })
                 )}
               </div>
+              </>
+              )}
             </div>
           </div>
         )}

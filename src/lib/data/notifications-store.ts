@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, useEffect } from "react";
+import { notificationHref } from "@/lib/data/notification-links";
 import { apiFetch, apiUrl } from "@/lib/api/base-url";
 import { getClientSessionEmail } from "./enrollments-api";
 
@@ -114,7 +115,7 @@ function normalizeNotification(raw: any): AppNotification {
     formattedDate: formatTimeAgo(timestamp),
     read: Boolean(raw.read ?? raw.isRead),
     type: raw.type ? mapBackendTypeToCategory(raw.type) : "system",
-    link: raw.link || undefined,
+    link: notificationHref(raw),
     actorId: raw.actorId,
     actorName: raw.actorName,
     courseId: raw.courseId,

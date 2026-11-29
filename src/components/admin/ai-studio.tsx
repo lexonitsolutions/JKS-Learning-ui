@@ -30,12 +30,14 @@ import {
   type AiHealth,
   type AiUsage,
   type GeneratedCurriculum,
-  type GeneratedQuestion,
   type GeneratedQuizItem,
 } from "@/lib/data/ai-api";
 import { getStoredCourses } from "@/lib/data/courses-store";
 import type { TaskQuestion } from "@/lib/data/tasks-api";
 import { createTemplate } from "@/lib/data/assessment-templates-api";
+import { correctIndicesOf, generatedToTaskQuestion, isQuizCompatible, quizItemToTaskQuestion } from "@/lib/data/question-convert";
+import { QuestionListEditor } from "@/components/admin/question-templates/question-list-editor";
+import { TemplatePickerModal } from "@/components/admin/question-templates/template-picker-modal";
 import { adminSaveQuiz, type QuizDraftQuestion } from "@/lib/data/explore-quizzes-api";
 import { CODING_LANGUAGE_OPTIONS } from "@/lib/utils/coding-question";
 
@@ -62,36 +64,6 @@ function ErrorBox({ message }: { message: string }) {
   );
 }
 
-function toTaskQuestion(q: GeneratedQuestion, idx: number): TaskQuestion {
-  const base = { id: `ai-q-${Date.now()}-${idx}`, maxPoints: q.marks || 5, explanation: q.explanation };
-  if (q.type === "MCQ" && q.options?.length) {
-    const correct = q.options.findIndex((o) => o === q.correctAnswer);
-    return { ...base, type: "MCQ", prompt: q.question, choices: q.options, correctAnswer: correct >= 0 ? correct : 0 };
-  }
-  if (q.type === "CODING") {
-    // Everything coding-specific is kept: language, partly-complete starter code,
-    // instructions, tests (including which are hidden) and the reference solution.
-    return {
-      ...base,
-      type: "CODING",
-      prompt: q.question,
-      language: q.language,
-      starterCode: q.starterCode ?? "",
-      instructions: q.instructions,
-      testCases: q.testCases ?? [],
-      referenceSolution: q.referenceSolution,
-    };
-  }
-  return { ...base, type: "SHORT_ANSWER", prompt: q.question, modelAnswer: q.correctAnswer || q.explanation };
-}
-
-/** The "Medium" question type is stored as SHORT_ANSWER so existing records keep their meaning. */
-const TYPE_LABEL: Record<GeneratedQuestion["type"], string> = {
-  MCQ: "MCQ",
-  SHORT_ANSWER: "Medium",
-  CODING: "Coding",
-};
-
 /* ── Question generator ─────────────────────────────────────────────── */
 function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "head" }) {
   const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
@@ -107,9 +79,17 @@ function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "h
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<GeneratedQuestion[] | null>(null);
+  const [questions, setQuestions] = useState<TaskQuestion[] | null>(null);
   const [title, setTitle] = useState("");
   const [saved, setSaved] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  /** Any change to the draft makes it savable again. */
+  const edit = (next: TaskQuestion[]) => {
+    setQuestions(next);
+    setSaved(false);
+    setSavedId(null);
+  };
 
   useEffect(() => {
     // Courses live in localStorage, which is only readable after mount.
@@ -146,7 +126,7 @@ function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "h
         codingCount: coding,
         codingLanguage: codingLanguage || undefined,
       });
-      setQuestions(res.questions);
+      setQuestions(res.questions.map(generatedToTaskQuestion));
       setWarnings(res.warnings ?? []);
       setTitle(`${topic.trim()} - AI draft`);
     } catch (e) {
@@ -170,7 +150,8 @@ function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "h
         courseTitle: courseTitle.trim(),
         topic: topic.trim(),
         difficulty,
-        questions: questions.map(toTaskQuestion),
+        source: "AI_STUDIO",
+        questions,
       });
       setSaved(true);
       setSavedId(saved.id);
@@ -264,20 +245,47 @@ function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "h
           partly-complete starter code, tests and a reference solution that students never see.
         </p>
         {error && <ErrorBox message={error} />}
-        <button type="button" className={`${BTN} mt-5`} onClick={run} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-          {busy ? "Generating…" : `Generate ${total} question${total === 1 ? "" : "s"}`}
-        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button type="button" className={BTN} onClick={run} disabled={busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+            {busy ? "Generating…" : `Generate ${total} question${total === 1 ? "" : "s"}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-surface-hover"
+          >
+            <Layers className="h-4 w-4" /> Load saved template
+          </button>
+        </div>
       </div>
+
+      {pickerOpen && (
+        <TemplatePickerModal
+          onClose={() => setPickerOpen(false)}
+          onImport={(imported, t) => {
+            edit([...(questions ?? []), ...imported]);
+            if (!title.trim()) setTitle(`${t.title} - copy`);
+          }}
+        />
+      )}
 
       {questions && (
         <div className={CARD}>
           <div className="flex flex-wrap items-end gap-3">
             <label className="min-w-[220px] flex-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
               Template name
-              <input className={`${INPUT} mt-1.5`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+              <input
+                className={`${INPUT} mt-1.5`}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setSaved(false);
+                }}
+                maxLength={120}
+              />
             </label>
-            <button type="button" className={BTN} onClick={save} disabled={saved || saving || !title.trim()}>
+            <button type="button" className={BTN} onClick={save} disabled={saved || saving || !title.trim() || !questions.length}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
               {saving ? "Saving…" : saved ? "Saved" : "Save as template"}
             </button>
@@ -303,62 +311,13 @@ function QuestionGenerator({ basePath }: { basePath: "admin" | "instructor" | "h
               ))}
             </ul>
           )}
-          <ol className="mt-5 space-y-4">
-            {questions.map((q, i) => (
-              <li key={q.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <div className="flex items-center justify-between gap-3 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  <span>
-                    Q{i + 1} · {TYPE_LABEL[q.type]}
-                    {q.type === "CODING" && q.language ? ` · ${q.language}` : ""}
-                  </span>
-                  <span>{q.marks} marks</span>
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-slate-900 dark:text-white">{q.question}</p>
-                {q.options && (
-                  <ul className="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-                    {q.options.map((o) => (
-                      <li key={o} className={o === q.correctAnswer ? "font-bold text-emerald-600 dark:text-emerald-400" : ""}>
-                        {o === q.correctAnswer ? "✓ " : "• "}
-                        {o}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {q.type !== "MCQ" && q.correctAnswer && (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold">Model answer: </span>
-                    {q.correctAnswer}
-                  </p>
-                )}
-                {q.instructions && (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold">Student must: </span>
-                    {q.instructions}
-                  </p>
-                )}
-                {q.starterCode && (
-                  <>
-                    <p className="mt-2 text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Starter code (shown to student)</p>
-                    <pre className="mt-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{q.starterCode}</pre>
-                  </>
-                )}
-                {q.testCases && q.testCases.length > 0 && (
-                  <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    {q.testCases.length} test cases ({q.testCases.filter((t) => t.hidden).length} hidden from students)
-                  </p>
-                )}
-                {q.referenceSolution && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Reference solution (staff only)
-                    </summary>
-                    <pre className="mt-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{q.referenceSolution}</pre>
-                  </details>
-                )}
-                {q.explanation && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{q.explanation}</p>}
-              </li>
-            ))}
-          </ol>
+          <p className="mt-4 text-[11px] text-slate-500 dark:text-slate-400">
+            Review and edit the draft below before saving. Saved templates can be imported into assessments, course
+            assignments and quizzes.
+          </p>
+          <div className="mt-3">
+            <QuestionListEditor questions={questions} onChange={edit} />
+          </div>
         </div>
       )}
     </div>
@@ -389,6 +348,7 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [savedTemplate, setSavedTemplate] = useState(false);
   const [savedTemplateId, setSavedTemplateId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -480,17 +440,7 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
     setError(null);
     try {
       const course = courses.find((c) => c.title === courseTitle);
-      const taskQuestions: TaskQuestion[] = questions.map((q, idx) => ({
-        id: `ai-quiz-q-${Date.now()}-${idx}`,
-        type: "MCQ",
-        prompt: q.prompt,
-        choices: q.choices,
-        correctAnswer: q.correctIndex >= 0 ? q.correctIndex : 0,
-        correctAnswers: q.correctIndices?.length ? q.correctIndices : [q.correctIndex >= 0 ? q.correctIndex : 0],
-        multipleAnswers: q.multipleAnswers,
-        maxPoints: q.marks || (q.multipleAnswers ? 2 : 1),
-        explanation: q.explanation,
-      }));
+      const taskQuestions = questions.map(quizItemToTaskQuestion);
 
       const saved = await createTemplate({
         title: title.trim(),
@@ -499,6 +449,7 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
         courseTitle: courseTitle.trim(),
         topic: topic.trim(),
         difficulty,
+        source: "AI_QUIZ",
         questions: taskQuestions,
       });
 
@@ -698,11 +649,51 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
 
         {error && <ErrorBox message={error} />}
 
-        <button type="button" className={`${BTN} mt-5`} onClick={run} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-          {busy ? "Generating Quiz…" : `Generate ${total} quiz question${total === 1 ? "" : "s"}`}
-        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button type="button" className={BTN} onClick={run} disabled={busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+            {busy ? "Generating Quiz…" : `Generate ${total} quiz question${total === 1 ? "" : "s"}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-surface-hover"
+          >
+            <Layers className="h-4 w-4" /> Load saved template
+          </button>
+        </div>
       </div>
+
+      {pickerOpen && (
+        <TemplatePickerModal
+          accepts={isQuizCompatible}
+          acceptsHint="Quizzes support choice questions only."
+          onClose={() => setPickerOpen(false)}
+          onImport={(imported, t) => {
+            const items: GeneratedQuizItem[] = imported.map((q) => {
+              const correct = correctIndicesOf(q);
+              const choices = q.choices ?? [];
+              return {
+                id: q.id,
+                type: "MCQ",
+                prompt: q.prompt,
+                choices,
+                multipleAnswers: Boolean(q.multipleAnswers) || correct.length > 1,
+                correctIndex: correct[0],
+                correctIndices: correct,
+                correctAnswer: choices[correct[0]] ?? "",
+                correctAnswers: correct.map((i) => choices[i]),
+                explanation: q.explanation ?? "",
+                marks: q.maxPoints ?? 1,
+              };
+            });
+            setQuestions([...(questions ?? []), ...items]);
+            setSavedTemplate(false);
+            setPublished(false);
+            if (!title.trim()) setTitle(`${t.title} - copy`);
+          }}
+        />
+      )}
 
       {questions && (
         <div className={CARD}>

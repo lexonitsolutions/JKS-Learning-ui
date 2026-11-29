@@ -43,6 +43,9 @@ export interface InterviewSessionSummary {
   status: "IN_PROGRESS" | "COMPLETED" | "INTERRUPTED";
   startedAt: string;
   completedAt: string | null;
+  attemptNumber?: number | null;
+  durationMinutes?: number | null;
+  deadlineAt?: string | null;
   report?: { overallScore: number; readinessVerdict: string } | null;
 }
 
@@ -60,24 +63,21 @@ export interface InterviewReport {
   weaknesses: string[];
   recommendedTopics: string[];
   improvementPlan: string[];
+  studentName?: string;
   session: {
     technology: string;
     experience: string;
     type: InterviewType;
     startedAt: string;
     completedAt: string | null;
+    attemptNumber?: number | null;
+    plannedMinutes?: number | null;
+    durationSeconds?: number | null;
+    questionsAsked?: number;
+    questionsAnswered?: number;
   };
-  answers: { question: string; answer: string; score: number; feedback: string; order: number }[];
+  answers: { question: string; answer: string; score: number; feedback: string; order: number; topic?: string | null }[];
 }
-
-export const startInterview = (input: { technology: string; experience: string; type: InterviewType }) =>
-  post<{ sessionId: string; question: string }>("/ai-interviews", input);
-
-export const submitInterviewAnswer = (sessionId: string, question: string, answer: string) =>
-  post<{ question: string }>(`/ai-interviews/${sessionId}/answer`, { question, answer });
-
-export const completeInterview = (sessionId: string) =>
-  post<InterviewReport>(`/ai-interviews/${sessionId}/complete`, {});
 
 export const fetchInterviewReport = (sessionId: string) =>
   aiRequest<InterviewReport>(`/ai-interviews/${sessionId}/report`);
@@ -111,10 +111,14 @@ export async function transcribeInterviewAudio(audio: Blob): Promise<string> {
 export type AiFeature = "AI_MOCK_INTERVIEW" | "AI_RESUME_REVIEW";
 export type AccessStatus = "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 
+/** PURCHASE is "Buy & use it": no course needed, still approved by an administrator. */
+export type AccessKind = "ACCESS" | "PURCHASE";
+
 export interface FeatureAccessState {
   feature: AiFeature;
   enrolled: boolean;
   status: AccessStatus;
+  requestKind: AccessKind | null;
   canUse: boolean;
   reviewNote: string | null;
   requestedAt: string | null;
@@ -125,6 +129,7 @@ export interface FeatureAccessRequestRow {
   id: string;
   feature: AiFeature;
   status: Exclude<AccessStatus, "NONE">;
+  kind: AccessKind | null;
   message: string | null;
   reviewNote: string | null;
   createdAt: string;
@@ -134,16 +139,22 @@ export interface FeatureAccessRequestRow {
 
 export const fetchMyFeatureAccess = () => aiRequest<FeatureAccessState[]>("/feature-access/me");
 
-export const requestFeatureAccess = (feature: AiFeature, message?: string) =>
-  post<FeatureAccessState>("/feature-access/request", { feature, message });
+export const requestFeatureAccess = (feature: AiFeature, kind: AccessKind = "ACCESS") =>
+  post<FeatureAccessState>("/feature-access/request", { feature, kind });
 
 export const fetchFeatureAccessRequests = (status?: string) =>
   aiRequest<FeatureAccessRequestRow[]>(`/feature-access/admin${status ? `?status=${status}` : ""}`);
 
-export const reviewFeatureAccessRequest = (id: string, status: "APPROVED" | "REJECTED", reviewNote?: string) =>
+export const reviewFeatureAccessRequest = (
+  id: string,
+  status: "APPROVED" | "REJECTED",
+  reviewNote?: string,
+  /** Required when approving the mock interview. */
+  attempts?: number,
+) =>
   aiRequest<FeatureAccessRequestRow>(`/feature-access/admin/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ status, reviewNote }),
+    body: JSON.stringify({ status, reviewNote, attempts }),
   });
 
 /* ── Resume ─────────────────────────────────────────────────────────── */

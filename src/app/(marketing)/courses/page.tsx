@@ -4,6 +4,7 @@ import { Reveal } from "@/lib/motion/reveal";
 import { fetchDbCourses, TRACKS } from "@/lib/data/courses";
 
 import { CourseCatalogGrid } from "./course-catalog-grid";
+import { VideoShowcase } from "@/components/video/video-showcase";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -54,6 +55,8 @@ export default async function CoursesPage({
       </div>
 
       <CourseCatalogGrid initialCourses={courses} track={track} />
+
+      <VideoShowcase placement="COURSES" eyebrow="Watch" title="Hear from our learners" className="mt-20 !px-0" />
     </div>
   );
 }

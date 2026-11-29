@@ -19,6 +19,7 @@ import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { CinematicStory, QuoteStory } from "./story-sections";
 import { ProfileCard } from "./profile-card";
 import { TransitionRail, VoicesWall } from "./story-rails";
+import { VideoRow, VideoShowcase, useSiteVideos } from "@/components/video/video-showcase";
 import { StoryVideoModal } from "./story-video-modal";
 import { useReveal } from "./use-reveal";
 
@@ -92,6 +93,54 @@ function TechRibbon({ items }: { items: string[] }) {
         </Marquee>
       )}
     </div>
+  );
+}
+
+/** Remaining story profiles together with the videos placed in this section. */
+function MoreLearners({ stories, onOpen }: { stories: PublicStory[]; onOpen: (s: PublicStory) => void }) {
+  const videos = useSiteVideos("MORE_LEARNERS");
+  if (stories.length === 0 && videos.length === 0) return null;
+  return (
+    <section aria-labelledby="ss-more-title" className="bg-bg-light py-16 lg:py-24">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-12">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <span className="ss-bar mb-5" aria-hidden="true" />
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-ink">More stories</p>
+            <h2
+              id="ss-more-title"
+              className="mt-3 text-balance text-[clamp(1.75rem,3.6vw,2.9rem)] font-semibold leading-[1.08] tracking-tight text-text-heading"
+            >
+              Meet more of our learners
+            </h2>
+          </div>
+          <p className="text-sm text-text-body">
+            <span className="hidden [@media(hover:hover)]:inline">Hover to preview a video.</span>
+            <span className="[@media(hover:hover)]:hidden">Swipe to browse. Tap a video to play it.</span>
+          </p>
+        </div>
+
+        {videos.length > 0 && (
+          <div className="mt-10">
+            <VideoRow videos={videos} />
+          </div>
+        )}
+
+        {stories.length > 0 && (
+          <div
+            role="list"
+            aria-label="More success stories"
+            className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-4 [&::-webkit-scrollbar]:hidden"
+          >
+            {stories.map((s, i) => (
+              <div role="listitem" key={s.id} className="contents">
+                <ProfileCard story={s} onOpen={onOpen} index={i} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -191,6 +240,8 @@ export function StoriesExperience({
 
       <TechRibbon items={facets?.technologies.map((t) => t.value) ?? []} />
 
+      <VideoShowcase placement="SUCCESS_STORIES" eyebrow="Watch" title="Stories on video" className="py-14" />
+
       <section id="stories" aria-labelledby="ss-stories-title" className="scroll-mt-20 bg-bg-light">
         <div ref={headingRef} className={`${headingCls} mx-auto max-w-[1320px] px-5 pb-10 pt-16 sm:px-8 lg:px-12 lg:pt-24`}>
           <span className="ss-bar mb-5" aria-hidden="true" />
@@ -271,44 +322,12 @@ export function StoriesExperience({
         </div>
       </section>
 
+      {!loading && !error && data && data.total > 0 && <TransitionRail stories={data.items} />}
+
+      <MoreLearners stories={!loading && !error ? rest : []} onOpen={setOpenStory} />
+
       {!loading && !error && data && data.total > 0 && (
         <>
-          <TransitionRail stories={data.items} />
-
-          {rest.length > 0 && (
-            <section aria-labelledby="ss-more-title" className="bg-bg-light py-16 lg:py-24">
-              <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-12">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <span className="ss-bar mb-5" aria-hidden="true" />
-                    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-ink">More stories</p>
-                    <h2
-                      id="ss-more-title"
-                      className="mt-3 text-balance text-[clamp(1.75rem,3.6vw,2.9rem)] font-semibold leading-[1.08] tracking-tight text-text-heading"
-                    >
-                      Meet more of our learners
-                    </h2>
-                  </div>
-                  <p className="text-sm text-text-body">
-                    <span className="hidden [@media(hover:hover)]:inline">Hover a profile to preview their video.</span>
-                    <span className="[@media(hover:hover)]:hidden">Swipe to browse. Videos preview as they come into view.</span>
-                  </p>
-                </div>
-
-                <div
-                  role="list"
-                  aria-label="More success stories"
-                  className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-4 [&::-webkit-scrollbar]:hidden"
-                >
-                  {rest.map((s, i) => (
-                    <div role="listitem" key={s.id} className="contents">
-                      <ProfileCard story={s} onOpen={setOpenStory} index={i} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
 
           {hasMore && (
             <div className="flex justify-center bg-bg-light pb-16 pt-2">
@@ -323,10 +342,10 @@ export function StoriesExperience({
               </button>
             </div>
           )}
-
-          <VoicesWall stories={data.items} />
         </>
       )}
+
+      <VoicesWall stories={!loading && !error ? (data?.items ?? []) : []} />
 
       <StoryVideoModal story={openStory} onClose={() => setOpenStory(null)} />
     </PlaybackProvider>

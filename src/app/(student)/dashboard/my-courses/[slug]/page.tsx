@@ -1,5 +1,7 @@
 "use client";
 
+import { CourseTrackerTab } from "@/components/tracker/course-tracker-tab";
+
 import React, { useState, useEffect, use, useRef } from "react";
 import Link from "next/link";
 import { AiCourseCopilot } from "@/components/courses/ai-course-copilot";
@@ -17,6 +19,7 @@ import {
   X,
   Layers,
   FolderTree,
+  Table2,
   ChevronDown,
   ChevronRight,
   Sparkles,
@@ -107,7 +110,7 @@ function YoutubeIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-type TabType = "overview" | "quiz" | "ai-tutor" | "interview" | "video-task" | "curriculum" | "qa" | "reviews" | "tools";
+type TabType = "overview" | "quiz" | "ai-tutor" | "tracker" | "video-task" | "curriculum" | "qa" | "reviews" | "tools";
 
 function formatCooldown(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -213,7 +216,6 @@ export default function CourseLearningHubPage({
   const [showLockedRequirementsModal, setShowLockedRequirementsModal] = useState(false);
   const [isRetakeMode, setIsRetakeMode] = useState<boolean>(false);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(false);
-  const [revealedInterviewQuestions, setRevealedInterviewQuestions] = useState<Record<string, boolean>>({});
   const [videoTaskSubmissions, setVideoTaskSubmissions] = useState<
     Record<string, { text: string; fileName?: string; submitted: boolean; submittedAt?: string }>
   >({});
@@ -1507,12 +1509,7 @@ export default function CourseLearningHubPage({
                   icon: ClipboardCheck,
                   badge: (activeVideo?.assignment?.questions?.length || 0) > 0 ? `${activeVideo?.assignment?.questions?.length} Qs` : undefined,
                 },
-                {
-                  id: "interview",
-                  label: "Interview Questions",
-                  icon: HelpCircle,
-                  badge: (activeVideo?.interviewQuestions?.length || 0) > 0 ? `${activeVideo?.interviewQuestions?.length} Qs` : undefined,
-                },
+                { id: "tracker", label: "Student Tracker", icon: Table2 },
                 {
                   id: "video-task",
                   label: "Task / Upload Task",
@@ -2344,138 +2341,8 @@ export default function CourseLearningHubPage({
                 </div>
               )}
 
-              {/* TAB: VIDEO INTERVIEW QUESTIONS */}
-              {activeTab === "interview" && activeVideo && (
-                <div className="space-y-6 max-w-4xl animate-in fade-in duration-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-blue-100 dark:bg-blue-950/60 px-2.5 py-0.5 text-[11px] font-bold text-[#2563EB] dark:text-blue-400">
-                          Interview Preparation
-                        </span>
-                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                          Questions for &ldquo;{activeVideo.title}&rdquo;
-                        </h2>
-                      </div>
-                      <p className="text-xs text-slate-500 font-medium mt-1 dark:text-slate-400">
-                        Frequently asked technical screening questions and interview scenarios for this lecture topic.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const allKeys: Record<string, boolean> = {};
-                          const qList =
-                            activeVideo.interviewQuestions && activeVideo.interviewQuestions.length > 0
-                              ? activeVideo.interviewQuestions
-                              : [0, 1, 2];
-                          qList.forEach((_, idx) => {
-                            allKeys[`${activeVideo.id}-${idx}`] = true;
-                          });
-                          setRevealedInterviewQuestions(allKeys);
-                        }}
-                        className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-elevated px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
-                      >
-                        Reveal All Answers
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Questions List */}
-                  <div className="space-y-4">
-                    {(activeVideo.interviewQuestions && activeVideo.interviewQuestions.length > 0
-                      ? activeVideo.interviewQuestions
-                      : [
-                          {
-                            id: "iq-def-1",
-                            question: `Explain the fundamental concept and primary design objectives of ${activeVideo.title}.`,
-                            answer: `In modern software architecture, ${activeVideo.title} establishes clean modular separation, predictable state flow, and low coupling between components to ensure high testability, fault tolerance, and developer productivity.`,
-                          },
-                          {
-                            id: "iq-def-2",
-                            question: "What are the common concurrency pitfalls and performance bottlenecks to guard against in this implementation?",
-                            answer: "Avoid shared mutable state without proper locking/atomics, prevent unbounded memory queue accumulation, configure proper connection pooling timeouts, and minimize expensive serialization operations in latency-sensitive critical paths.",
-                          },
-                          {
-                            id: "iq-def-3",
-                            question: "How would you write unit and integration tests to validate this functionality under load?",
-                            answer: "Use mock dependencies to isolate core business rules in fast unit tests, followed by integration tests that run against lightweight containerized dependencies to verify end-to-end contract compliance under simulated concurrency.",
-                          },
-                        ]
-                    ).map((iq, idx) => {
-                      const itemKey = `${activeVideo.id}-${idx}`;
-                      const isRevealed = Boolean(revealedInterviewQuestions[itemKey]);
-
-                      return (
-                        <div
-                          key={iq.id || idx}
-                          className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-surface-secondary p-4 sm:p-5 shadow-xs space-y-3 transition-all"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3">
-                              <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 font-black text-xs shrink-0 mt-0.5">
-                                Q{idx + 1}
-                              </span>
-                              <div>
-                                <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                                  {iq.question}
-                                </h3>
-                                {iq.tags && (
-                                  <span className="mt-1 inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                                    {iq.tags}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setRevealedInterviewQuestions((prev) => ({
-                                  ...prev,
-                                  [itemKey]: !isRevealed,
-                                }))
-                              }
-                              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                                isRevealed
-                                  ? "bg-slate-100 text-slate-700 dark:bg-surface-elevated dark:text-slate-300"
-                                  : "bg-[#2563EB] text-white shadow-xs hover:bg-blue-700"
-                              }`}
-                            >
-                              {isRevealed ? (
-                                <>
-                                  <Eye className="h-3.5 w-3.5" />
-                                  <span>Hide Answer</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Eye className="h-3.5 w-3.5" />
-                                  <span>Show Model Answer</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-
-                          {isRevealed && (
-                            <div className="rounded-xl border border-blue-100 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 text-xs text-slate-800 dark:text-slate-200 space-y-1.5 animate-in fade-in slide-in-from-top-1">
-                              <div className="flex items-center gap-1.5 font-bold text-[#2563EB] dark:text-blue-400 text-[11px] uppercase tracking-wider">
-                                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                                <span>Model Technical Answer &amp; Talking Points</span>
-                              </div>
-                              <div className="whitespace-pre-line leading-relaxed font-medium">
-                                {iq.answer ||
-                                  "Focus on explaining the underlying data structure, runtime complexity, and practical edge-case handling in production environments."}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              {/* TAB: STUDENT TRACKER */}
+              {activeTab === "tracker" && <CourseTrackerTab courseSlug={course.slug} />}
 
               {/* TAB: VIDEO TASK / UPLOAD TASK */}
               {activeTab === "video-task" && activeVideo && (

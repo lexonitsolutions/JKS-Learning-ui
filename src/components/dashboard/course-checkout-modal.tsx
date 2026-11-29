@@ -28,6 +28,7 @@ import { useMockSession } from "@/lib/auth/use-mock-auth";
 import { useUser } from "@clerk/nextjs";
 import { getClientSessionEmail, validateCoupon } from "@/lib/data/enrollments-api";
 import { validateReferralCode } from "@/lib/data/referrals-api";
+import { EMI_DURATIONS } from "@/lib/utils/emi";
 
 export interface CheckoutCourseItem {
   id: string;
@@ -95,7 +96,7 @@ export function CourseCheckoutModal({
   const [cardExpiry, setCardExpiry] = useState("08/28");
   const [cardCvv, setCardCvv] = useState("734");
   const [selectedBank, setSelectedBank] = useState("HDFC Bank");
-  const [selectedEmiTenure, setSelectedEmiTenure] = useState("3 Months No-Cost EMI");
+  const [selectedEmiTenure, setSelectedEmiTenure] = useState(3);
 
   // Coupon state
   const [couponCode, setCouponCode] = useState("ADMISSION10");
@@ -579,7 +580,7 @@ export function CourseCheckoutModal({
                       { id: "UPI", label: "UPI / QR", icon: Smartphone, desc: "GPay, PhonePe" },
                       { id: "Card", label: "Cards", icon: CreditCard, desc: "Debit / Credit" },
                       { id: "NetBanking", label: "Net Banking", icon: Building2, desc: "All Banks" },
-                      { id: "EMI", label: "No-Cost EMI", icon: Clock, desc: "3 to 6 Mo" },
+                      { id: "EMI", label: "No-Cost EMI", icon: Clock, desc: "1 to 3 Mo" },
                     ].map((item) => {
                       const Icon = item.icon;
                       const isSelected = paymentMode === item.id;
@@ -679,12 +680,15 @@ export function CourseCheckoutModal({
                         <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Select EMI Plan</label>
                         <select
                           value={selectedEmiTenure}
-                          onChange={(e) => setSelectedEmiTenure(e.target.value)}
+                          onChange={(e) => setSelectedEmiTenure(Number(e.target.value))}
                           className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-surface-secondary dark:text-white mt-1"
                         >
-                          <option>3 Months No-Cost EMI (₹{Math.round(finalPrice / 3).toLocaleString("en-IN")}/mo)</option>
-                          <option>6 Months Low-Cost EMI (₹{Math.round((finalPrice * 1.05) / 6).toLocaleString("en-IN")}/mo)</option>
-                          <option>12 Months Extended EMI (₹{Math.round((finalPrice * 1.1) / 12).toLocaleString("en-IN")}/mo)</option>
+                          {EMI_DURATIONS.map((months) => (
+                            <option key={months} value={months}>
+                              {months} {months === 1 ? "Month" : "Months"} No-Cost EMI (₹
+                              {Math.round(finalPrice / months).toLocaleString("en-IN")}/mo)
+                            </option>
+                          ))}
                         </select>
                       </div>
                     )}

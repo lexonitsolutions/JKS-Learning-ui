@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, PenLine, Search } from "lucide-react";
 import { SITE_URL } from "@/lib/site";
 import { fetchBlogCategories, fetchBlogPage } from "@/lib/data/blog-api";
 import { BlogCardView, CategoryLabel, Cover, Meta } from "@/components/blog/blog-ui";
@@ -72,6 +72,14 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             </div>
             <button type="submit" className="rounded-xl bg-[#1E5EFF] px-5 text-sm font-semibold text-white hover:bg-[#2167FF]">Search</button>
           </form>
+          {/* Signed-out visitors are asked to log in by the dashboard. */}
+          <Link
+            href="/dashboard/blog"
+            prefetch={false}
+            className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
+          >
+            <PenLine className="h-4 w-4" /> Write a blog / My blogs
+          </Link>
         </div>
       </section>
 
