@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -32,6 +33,7 @@ import {
 } from "@/lib/data/events-api";
 
 export default function AdminEventsPage() {
+  const isStaff = useIsStaff();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -496,7 +498,8 @@ export default function AdminEventsPage() {
                     </Link>
 
                     {/* Delete Event */}
-                    <button
+                    {!isStaff && (
+<button
                       type="button"
                       onClick={() => handleDelete(event)}
                       disabled={deletingId === event.id}
@@ -505,6 +508,7 @@ export default function AdminEventsPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+)}
                   </div>
                 </div>
               </div>

@@ -25,6 +25,7 @@ import {
   type EventItem,
   type EventRegistrationItem,
 } from "@/lib/data/events-api";
+import { RegistrationActions } from "@/components/staff/registration-actions";
 
 export default function EventRegistrationsPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -253,6 +254,7 @@ export default function EventRegistrationsPage({ params }: { params: Promise<{ i
                   <th className="py-3 px-4">Registration Date</th>
                   <th className="py-3 px-4 text-center">Email Notice</th>
                   <th className="py-3 px-4">Notes / Questions</th>
+                  <th className="py-3 px-4">Follow-up</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -326,6 +328,10 @@ export default function EventRegistrationsPage({ params }: { params: Promise<{ i
                         ) : (
                           <span className="text-[11px] text-slate-400">—</span>
                         )}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <RegistrationActions registration={reg} eventTitle={event.title} />
                       </td>
                     </tr>
                   );

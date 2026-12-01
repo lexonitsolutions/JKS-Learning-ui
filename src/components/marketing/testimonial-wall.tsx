@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Quote, Play, Video } from "lucide-react";
+import { Quote, Play, Star, Video } from "lucide-react";
 import { Marquee } from "@/components/ui/marquee";
 import { Badge } from "@/components/ui/badge";
 import { useMediaQuery } from "@/lib/motion/use-media-query";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
-import { queryStories, type PublicStory } from "@/lib/data/success-stories-api";
-import type { Testimonial } from "@/lib/data/testimonials";
+import { isSampleStory, queryStories, type PublicStory } from "@/lib/data/success-stories-api";
+import { fetchRepuReviews, type GoogleReview } from "@/lib/data/repu-reviews";
+import { RepuCredit } from "@/components/common/repu-credit";
 
 interface WallItem {
   id: string;
@@ -18,7 +19,13 @@ interface WallItem {
   avatar?: string | null;
   tag?: string | null;
   hasVideo: boolean;
+  /** Set on Google reviews, which show stars and where they came from. */
+  rating?: number;
 }
+
+const COLUMNS = 4;
+/** Seconds each card adds to one loop, so long walls do not scroll faster. */
+const SECONDS_PER_CARD = { column: 9, row: 6 };
 
 function initials(name: string) {
   return name
@@ -28,16 +35,6 @@ function initials(name: string) {
     .slice(0, 2)
     .toUpperCase();
 }
-
-const fromTestimonial = (t: Testimonial): WallItem => ({
-  id: t.id,
-  name: t.name,
-  subtitle: t.placedCompany || t.role,
-  quote: t.quote,
-  avatar: t.avatar,
-  tag: t.track,
-  hasVideo: false,
-});
 
 const fromStory = (s: PublicStory): WallItem => ({
   id: s.id,
@@ -49,11 +46,33 @@ const fromStory = (s: PublicStory): WallItem => ({
   hasVideo: Boolean(s.video),
 });
 
-function TestimonialCard({ item }: { item: WallItem }) {
+const fromGoogle = (r: GoogleReview): WallItem => ({
+  id: r.id,
+  name: r.author,
+  subtitle: r.ago,
+  quote: r.text,
+  avatar: r.photo,
+  tag: "Google",
+  hasVideo: false,
+  rating: r.rating,
+});
+
+function Stars({ value }: { value: number }) {
   return (
-    <figure className="relative group w-64 shrink-0 rounded-2xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-5 shadow-sm hover:shadow-md transition-all duration-200">
+    <span className="inline-flex gap-0.5" role="img" aria-label={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} aria-hidden="true" className={`h-3.5 w-3.5 ${i <= value ? "fill-[#FBBC05] text-[#FBBC05]" : "text-slate-300 dark:text-slate-600"}`} />
+      ))}
+    </span>
+  );
+}
+
+function TestimonialCard({ item, full = false }: { item: WallItem; full?: boolean }) {
+  return (
+    <figure className={`${full ? "w-full" : "w-64 shrink-0"} relative group rounded-2xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-5 shadow-sm hover:shadow-md transition-all duration-200`}>
       <div className="flex items-center justify-between">
         <Quote className="h-4 w-4 text-primary-blue/40" aria-hidden="true" />
+        {item.rating ? <Stars value={item.rating} /> : null}
         {item.hasVideo && (
           <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 px-2 py-0.5 text-[10px] font-bold">
             <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
@@ -62,7 +81,13 @@ function TestimonialCard({ item }: { item: WallItem }) {
         )}
       </div>
 
-      <blockquote className="mt-3 line-clamp-4 text-sm text-text-body">&ldquo;{item.quote}&rdquo;</blockquote>
+      {item.quote ? (
+        <blockquote className={`mt-3 break-words text-sm text-text-body ${full ? "whitespace-pre-line" : "line-clamp-4"}`}>
+          &ldquo;{item.quote}&rdquo;
+        </blockquote>
+      ) : (
+        <p className="mt-3 text-sm italic text-text-body">Rated {item.rating} out of 5 on Google.</p>
+      )}
 
       {item.hasVideo && (
         <Link
@@ -113,41 +138,65 @@ function TestimonialCard({ item }: { item: WallItem }) {
 }
 
 /**
- * Homepage wall. Shows real published success stories from the backend; if none
- * exist yet it keeps showing the static testimonials passed in by the page.
+ * Homepage wall: JKS Learning's Google reviews, then published success stories,
+ * every one of them in motion. Only real content is shown: while neither source
+ * has anything, there is no wall.
  */
-export function TestimonialWall({ testimonials: fallback = [] }: { testimonials?: Testimonial[] }) {
+export function TestimonialWall() {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const reducedMotion = useReducedMotion();
-  const [real, setReal] = useState<WallItem[]>([]);
+  const [stories, setStories] = useState<WallItem[]>([]);
+  const [reviews, setReviews] = useState<WallItem[]>([]);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    queryStories({ pageSize: 12 }, ctrl.signal)
-      .then((page) => setReal(page.items.map(fromStory)))
+    queryStories({ pageSize: 48 }, ctrl.signal)
+      .then((page) => setStories(page.items.filter((s) => !isSampleStory(s)).map(fromStory)))
       .catch(() => undefined);
+    void fetchRepuReviews(ctrl.signal).then((rows) => {
+      if (!ctrl.signal.aborted) setReviews(rows.map(fromGoogle));
+    });
     return () => ctrl.abort();
   }, []);
 
-  const displayList = useMemo(
-    () => (real.length > 0 ? real : fallback.map(fromTestimonial)),
-    [real, fallback],
+  const displayList = useMemo(() => [...reviews, ...stories], [stories, reviews]);
+
+  // Deal the cards out so each column carries different ones. With only a few,
+  // every column shows them all, alternating direction.
+  const columns = useMemo(
+    () =>
+      Array.from({ length: COLUMNS }, (_, c) => {
+        if (displayList.length < COLUMNS * 3) return c % 2 ? [...displayList].reverse() : displayList;
+        return displayList.filter((_, i) => i % COLUMNS === c);
+      }),
+    [displayList],
   );
   if (displayList.length === 0) return null;
 
-  const columns = [displayList, [...displayList].reverse(), displayList, [...displayList].reverse()];
+  const loop = (cards: number, kind: keyof typeof SECONDS_PER_CARD) =>
+    ({ "--duration": `${Math.max(32, cards * SECONDS_PER_CARD[kind])}s` }) as React.CSSProperties;
+  const grid = (
+    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {displayList.map((t) => (
+        <TestimonialCard key={t.id} item={t} full />
+      ))}
+    </div>
+  );
 
   return (
     <div className="space-y-4">
       {reducedMotion ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {displayList.slice(0, 6).map((t) => (
-            <TestimonialCard key={t.id} item={t} />
-          ))}
-        </div>
+        showAll ? null : (
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {displayList.slice(0, 6).map((t) => (
+              <TestimonialCard key={t.id} item={t} full />
+            ))}
+          </div>
+        )
       ) : !isDesktop ? (
         <div className="relative overflow-hidden rounded-2xl border border-border dark:border-slate-800/80 bg-bg-light dark:bg-surface py-6">
-          <Marquee pauseOnHover repeat={2} className="[--duration:32s]">
+          <Marquee pauseOnHover repeat={2} style={loop(displayList.length, "row")}>
             {displayList.map((t) => (
               <TestimonialCard key={t.id} item={t} />
             ))}
@@ -157,7 +206,7 @@ export function TestimonialWall({ testimonials: fallback = [] }: { testimonials?
         </div>
       ) : (
         <div
-          aria-label="Student testimonials"
+          aria-label="Student testimonials and Google reviews"
           className="relative flex h-[440px] w-full items-center justify-center overflow-hidden rounded-3xl border border-border dark:border-slate-800/80 bg-bg-light dark:bg-surface [perspective:300px]"
         >
           <div
@@ -168,9 +217,9 @@ export function TestimonialWall({ testimonials: fallback = [] }: { testimonials?
             }}
           >
             {columns.map((columnData, i) => (
-              <Marquee key={i} vertical pauseOnHover reverse={i % 2 === 1} repeat={3} className="[--duration:40s]">
-                {columnData.map((t, idx) => (
-                  <TestimonialCard key={`${i}-${t.id}-${idx}`} item={t} />
+              <Marquee key={i} vertical pauseOnHover reverse={i % 2 === 1} repeat={3} style={loop(columnData.length, "column")}>
+                {columnData.map((t) => (
+                  <TestimonialCard key={`${i}-${t.id}`} item={t} />
                 ))}
               </Marquee>
             ))}
@@ -180,6 +229,23 @@ export function TestimonialWall({ testimonials: fallback = [] }: { testimonials?
             <div className="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-bg-light dark:from-surface" />
             <div className="pointer-events-none absolute inset-y-0 right-0 w-1/4 bg-gradient-to-l from-bg-light dark:from-surface" />
           </div>
+        </div>
+      )}
+
+      {showAll ? <div id="all-reviews">{grid}</div> : null}
+
+      {reviews.length > 0 && (
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={showAll}
+            aria-controls="all-reviews"
+            onClick={() => setShowAll((v) => !v)}
+            className="cursor-pointer rounded-xl border border-border bg-white px-5 py-2.5 text-sm font-semibold text-primary-blue hover:bg-bg-light dark:border-slate-700 dark:bg-surface-secondary dark:text-blue-400 dark:hover:bg-surface-elevated"
+          >
+            {showAll ? "Show fewer" : `Read all ${displayList.length} in full`}
+          </button>
+          <RepuCredit />
         </div>
       )}
     </div>

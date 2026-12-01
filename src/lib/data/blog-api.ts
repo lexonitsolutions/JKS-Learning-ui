@@ -1,6 +1,13 @@
 import { API_BASE_URL, apiFetch, ApiError } from "@/lib/api/base-url";
 
-export type BlogStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+export type BlogStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "SCHEDULED"
+  | "PUBLISHED"
+  | "ARCHIVED";
 
 export interface BlogCategory {
   id: string;
@@ -27,6 +34,16 @@ export interface BlogCard {
   category: { id: string; name: string; slug: string } | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  kind?: "ARTICLE" | "EXTERNAL_LINK" | null;
+  externalUrl?: string | null;
+  externalSiteName?: string | null;
+  externalAuthor?: string | null;
+  studentSubmission?: boolean | null;
+  submittedAt?: string | null;
+  approvedAt?: string | null;
+  reviewedAt?: string | null;
+  reviewedByName?: string | null;
+  rejectionReason?: string | null;
 }
 
 export interface BlogArticle extends BlogCard {
@@ -116,7 +133,13 @@ const qs = (p: Record<string, string | number | undefined>) => {
   return s ? `?${s}` : "";
 };
 
-export const adminListArticles = (p: { q?: string; status?: string; categoryId?: string; page?: number }) =>
+export const adminListArticles = (p: {
+  q?: string;
+  status?: string;
+  approved?: "true";
+  categoryId?: string;
+  page?: number;
+}) =>
   request<BlogPage & { counts: Record<string, number> }>(`/admin/blog/articles${qs({ ...p, pageSize: 25 })}`);
 export const adminGetArticle = (id: string) => request<BlogArticle>(`/admin/blog/articles/${id}`);
 export const adminSaveArticle = (id: string | null, body: ArticleInput) =>

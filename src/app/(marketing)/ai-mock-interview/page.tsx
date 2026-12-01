@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { VideoShowcase } from "@/components/video/video-showcase";
 import { MagneticButton } from "@/components/interactions/magnetic-button";
 import { TiltCard } from "@/components/interactions/tilt-card";
 import { Reveal } from "@/lib/motion/reveal";
@@ -359,6 +360,8 @@ export default function AiMockInterviewPage() {
           </Reveal>
         </div>
       </section>
+
+      <VideoShowcase placement="AI_INTERVIEW" eyebrow="Watch" title="Interview preparation on video" className="py-16" />
 
       {/* 9. FINAL HIGH-CONVERTING CTA */}
       <section className="relative overflow-hidden bg-gradient-to-r from-primary-dark via-primary-fill to-primary-dark py-20 text-white">

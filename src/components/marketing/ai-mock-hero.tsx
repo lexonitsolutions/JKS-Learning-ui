@@ -184,13 +184,12 @@ export function AiMockHero() {
 
           {/* Right Column: 3D Character Centerpiece & Floating Glass Widgets */}
           <div
-            className="lg:col-span-7 relative h-[460px] sm:h-[540px] lg:h-[580px] w-full flex items-center justify-center"
-            style={{ perspective: 1200 }}
+            className="lg:col-span-7 relative flex w-full min-w-0 items-center justify-center md:h-[540px] lg:h-[580px] md:[perspective:1200px]"
             onPointerMove={reducedMotion ? undefined : handleTiltMove}
             onPointerLeave={reducedMotion ? undefined : handleTiltLeave}
           >
             <motion.div
-              className="relative h-full w-full flex items-center justify-center"
+              className="relative flex w-full flex-col items-center gap-3 md:h-full md:flex-row md:justify-center md:gap-0"
               style={
                 reducedMotion
                   ? undefined
@@ -233,7 +232,7 @@ export function AiMockHero() {
                 initial={{ opacity: 0, y: 24, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 flex h-full w-full items-center justify-center"
+                className="relative z-10 flex h-[280px] w-full items-center justify-center sm:h-[380px] md:h-full"
               >
                 <motion.div
                   animate={reducedMotion ? undefined : { y: [0, -8, 0] }}
@@ -265,7 +264,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, x: 0 }}
               transition={{ duration: 0.7, delay: 0.3 }}
               style={reducedMotion ? undefined : { z: 60 }}
-              className="absolute -top-2 left-0 sm:left-4 z-20 w-48 sm:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 w-full max-w-sm md:absolute md:-top-2 md:left-4 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Real-time Voice Analysis</div>
 
@@ -310,7 +309,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, x: 0 }}
               transition={{ duration: 0.7, delay: 0.4 }}
               style={reducedMotion ? undefined : { z: 50 }}
-              className="absolute top-2 right-0 sm:right-2 z-20 w-56 sm:w-68 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 w-full max-w-sm md:absolute md:top-2 md:right-2 md:w-68 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Competency Score</div>
 
@@ -370,7 +369,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.5 }}
               style={reducedMotion ? undefined : { z: 70 }}
-              className="absolute bottom-2 right-2 sm:right-6 z-20 w-48 sm:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 w-full max-w-sm md:absolute md:bottom-2 md:right-6 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Improvement Roadmap</div>
 

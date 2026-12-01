@@ -36,6 +36,9 @@ import {
   type TemplateDetail,
   type TemplateSummary,
 } from "@/lib/data/assessment-templates-api";
+import { isQuizCompatible, quizToTaskQuestion, taskToQuizQuestion } from "@/lib/data/question-convert";
+import { TemplatePickerModal } from "@/components/admin/question-templates/template-picker-modal";
+import { SaveTemplateButton } from "@/components/admin/question-templates/save-template-dialog";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
 const newId = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -59,6 +62,26 @@ const blankQuiz = (): Omit<AdminQuizDetail, "id"> => ({
   shuffleOptions: true,
   questions: [blankQuestion()],
 });
+
+const CARD_ACTION =
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 font-bold disabled:opacity-50";
+
+const quizStats = (q: AdminQuizSummary): [string, string | number][] => [
+  ["Questions", q.questionCount],
+  ["Students", q.students],
+  ["Attempts", q.attempts],
+  ["Avg score", q.averagePercent === null ? "-" : `${q.averagePercent}%`],
+  ["Pass rate", q.passRate === null ? "-" : `${q.passRate}%`],
+];
+
+function QuizStatus({ status }: { status: string }) {
+  const published = status === "PUBLISHED";
+  return (
+    <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${published ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
+      {published ? "Published" : "Draft"}
+    </span>
+  );
+}
 
 const inputCls =
   "w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-input-bg dark:text-white";
@@ -92,7 +115,8 @@ function AdminQuizzesContent() {
 
   const loadTemplatesList = useCallback(async () => {
     try {
-      setTemplates(await listTemplates());
+      // Only templates with choice questions can become quizzes.
+      setTemplates((await listTemplates()).filter((t) => t.questionTypes.includes("MCQ")));
     } catch {
       setTemplates([]);
     }
@@ -164,25 +188,10 @@ function AdminQuizzesContent() {
     }
   };
 
-  // Convert template detail to quiz draft questions
-  const templateQuestionsToDraft = (t: TemplateDetail): QuizDraftQuestion[] => {
-    return t.questions.map((q, idx) => {
-      const choices = q.choices && q.choices.length >= 2 ? q.choices : ["Option 1", "Option 2", "Option 3", "Option 4"];
-      const isMulti = q.multipleAnswers || (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 1);
-      const rawIndices = Array.isArray(q.correctAnswers) ? q.correctAnswers : [typeof q.correctAnswer === "number" ? q.correctAnswer : 0];
-      const correctIndices = rawIndices.filter((ci: number) => ci >= 0 && ci < choices.length);
-      const correctIndex = correctIndices.length > 0 ? correctIndices[0] : 0;
-      return {
-        id: q.id || `q-${idx + 1}-${Date.now().toString(36)}`,
-        prompt: q.prompt,
-        choices,
-        correctIndex,
-        correctIndices: correctIndices.length > 0 ? correctIndices : [0],
-        multipleAnswers: isMulti,
-        explanation: q.explanation || "",
-      };
-    });
-  };
+  // Convert template detail to quiz draft questions. Non-choice questions are
+  // left out rather than turned into placeholder options.
+  const templateQuestionsToDraft = (t: TemplateDetail): QuizDraftQuestion[] =>
+    t.questions.filter(isQuizCompatible).map(taskToQuizQuestion);
 
   // Load a template into the quiz editor
   const loadTemplateIntoEditor = async (templateId: string) => {
@@ -341,17 +350,55 @@ function AdminQuizzesContent() {
                 </div>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-surface-secondary">
-                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+              <>
+              {/* Below a wide desktop: one card per quiz, so nothing is squeezed or scrolled sideways. */}
+              <ul className="space-y-3 xl:hidden">
+                {list.map((q) => (
+                  <li key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-700 dark:border-slate-800 dark:bg-surface-secondary dark:text-slate-300">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-bold text-slate-900 dark:text-white">{q.title}</h3>
+                        {q.category && <p className="text-[11px] text-slate-400">{q.category}</p>}
+                      </div>
+                      <QuizStatus status={q.status} />
+                    </div>
+                    <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-3 min-[480px]:grid-cols-5">
+                      {quizStats(q).map(([name, value]) => (
+                        <div key={name}>
+                          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{name}</dt>
+                          <dd className="font-bold tabular-nums text-slate-900 dark:text-white">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      <button type="button" onClick={() => void openResults(q)} disabled={busy === q.id} className={`${CARD_ACTION} border-slate-200 dark:border-slate-700`}><BarChart3 className="h-3.5 w-3.5" /> Results</button>
+                      <button type="button" onClick={() => void openEditor(q.id)} disabled={busy === q.id} className={`${CARD_ACTION} border-slate-200 dark:border-slate-700`}><Pencil className="h-3.5 w-3.5" /> Edit</button>
+                      <button type="button" onClick={() => void remove(q)} disabled={busy === q.id} className={`${CARD_ACTION} border-rose-200 text-rose-600 dark:border-rose-900/50`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-surface-secondary xl:block">
+                <table className="w-full min-w-[820px] table-fixed text-left text-xs text-slate-700 dark:text-slate-300">
+                  <colgroup>
+                    <col />
+                    <col className="w-28" />
+                    <col className="w-[88px]" />
+                    <col className="w-[88px]" />
+                    <col className="w-[88px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-32" />
+                  </colgroup>
                   <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-surface-elevated">
                     <tr>
                       <th className="px-4 py-3">Quiz</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Questions</th>
-                      <th className="px-4 py-3">Students</th>
-                      <th className="px-4 py-3">Attempts</th>
-                      <th className="px-4 py-3">Avg score</th>
-                      <th className="px-4 py-3">Pass rate</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="px-2 py-3 text-center">Questions</th>
+                      <th className="px-2 py-3 text-center">Students</th>
+                      <th className="px-2 py-3 text-center">Attempts</th>
+                      <th className="px-2 py-3 text-center">Avg score</th>
+                      <th className="px-2 py-3 text-center">Pass rate</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -359,17 +406,15 @@ function AdminQuizzesContent() {
                     {list.map((q) => (
                       <tr key={q.id}>
                         <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900 dark:text-white">{q.title}</div>
+                          <div className="break-words font-bold text-slate-900 dark:text-white">{q.title}</div>
                           {q.category && <div className="text-[11px] text-slate-400">{q.category}</div>}
                         </td>
-                        <td className="px-4 py-3">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${q.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{q.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                        <td className="px-3 py-3">
+                          <QuizStatus status={q.status} />
                         </td>
-                        <td className="px-4 py-3">{q.questionCount}</td>
-                        <td className="px-4 py-3">{q.students}</td>
-                        <td className="px-4 py-3">{q.attempts}</td>
-                        <td className="px-4 py-3">{q.averagePercent === null ? "-" : `${q.averagePercent}%`}</td>
-                        <td className="px-4 py-3">{q.passRate === null ? "-" : `${q.passRate}%`}</td>
+                        {quizStats(q).map(([name, value]) => (
+                          <td key={name} className="px-2 py-3 text-center tabular-nums">{value}</td>
+                        ))}
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-1.5">
                             <button type="button" title="Results" onClick={() => void openResults(q)} disabled={busy === q.id} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"><BarChart3 className="h-3.5 w-3.5" /></button>
@@ -382,6 +427,7 @@ function AdminQuizzesContent() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </>
         )}
@@ -518,34 +564,38 @@ function AdminQuizzesContent() {
             <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">{editing.id ? "Edit quiz" : "New quiz"}</h2>
 
-              {/* Template Picker Button */}
-              {templates && templates.length > 0 && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setTemplatePickerOpen((o) => !o)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer"
-                  >
-                    <Layers className="h-3.5 w-3.5" /> Load from Template
-                  </button>
-
-                  {templatePickerOpen && (
-                    <div className="absolute right-0 top-full z-20 mt-1 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-surface-elevated max-h-60 overflow-y-auto">
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Select a template</p>
-                      {templates.map((tpl) => (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          onClick={() => void loadTemplateIntoEditor(tpl.id)}
-                          className="flex w-full flex-col items-start rounded-xl p-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <span className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">{tpl.title}</span>
-                          <span className="text-[10.5px] text-slate-400">{tpl.questionCount} questions {tpl.difficulty ? `· ${tpl.difficulty}` : ""}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTemplatePickerOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer"
+                >
+                  <Layers className="h-3.5 w-3.5" /> Import from template
+                </button>
+                <SaveTemplateButton
+                  source="QUIZ"
+                  defaults={{
+                    title: editing.quiz.title,
+                    description: editing.quiz.description ?? "",
+                    topic: editing.quiz.category ?? "",
+                  }}
+                  getQuestions={() => editing.quiz.questions.map(quizToTaskQuestion)}
+                />
+              </div>
+              {templatePickerOpen && (
+                <TemplatePickerModal
+                  accepts={isQuizCompatible}
+                  acceptsHint="Quizzes support choice questions only."
+                  onClose={() => setTemplatePickerOpen(false)}
+                  onImport={(imported, t) => {
+                    // Untouched blank questions are replaced; written ones are kept.
+                    const kept = editing.quiz.questions.filter((q) => q.prompt.trim());
+                    patchQuiz({
+                      title: editing.quiz.title.trim() ? editing.quiz.title : t.title,
+                      questions: [...kept, ...imported.map(taskToQuizQuestion)],
+                    });
+                  }}
+                />
               )}
             </div>
 

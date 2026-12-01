@@ -54,6 +54,8 @@ export interface EventRegistrationItem {
   notes?: string | null;
   emailStatus: RegistrationEmailStatus;
   registeredAt: string;
+  confirmedAt?: string | null;
+  attendance?: "ATTENDED" | "NO_SHOW" | null;
 }
 
 export interface CreateEventPayload {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, ExternalLink } from "lucide-react";
 import type { BlogCard } from "@/lib/data/blog-api";
 
 export function formatPostDate(iso: string | null | undefined): string {
@@ -16,6 +16,7 @@ export function Cover({ post, className = "", priority = false }: { post: BlogCa
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={post.coverImageUrl}
+        data-kind={post.kind ?? "ARTICLE"}
         alt={post.coverImageAlt || ""}
         loading={priority ? "eager" : "lazy"}
         referrerPolicy="no-referrer"
@@ -35,7 +36,13 @@ export function Meta({ post }: { post: BlogCard }) {
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#696969] dark:text-slate-400">
       {post.authorName && <span className="font-semibold text-[#222222] dark:text-slate-200">{post.authorName}</span>}
       {post.publishedAt && <time dateTime={post.publishedAt}>{formatPostDate(post.publishedAt)}</time>}
-      <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {post.readingMinutes} min read</span>
+      {post.kind === "EXTERNAL_LINK" ? (
+        <span className="inline-flex items-center gap-1 font-semibold text-orange-600 dark:text-orange-400">
+          <ExternalLink className="h-3 w-3" /> Blogspot
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {post.readingMinutes} min read</span>
+      )}
     </p>
   );
 }

@@ -1,128 +1,145 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2, Search } from "lucide-react";
-import { listLedger, type LedgerRow } from "@/lib/api/staff-api";
+import { useCallback, useEffect, useState } from "react";
+import { createBill, listCandidates, updateCandidate, type Candidate, type CandidateStatus } from "@/lib/api/staff-work-api";
+import { useMockSession } from "@/lib/auth/use-mock-auth";
+import { fetchSessionUser } from "@/lib/auth/use-mock-auth";
+import { BTN, BTN_GHOST, CARD, ContactButtons, INPUT, MUTED, Page, Status, day, errorText, inrCents, label, useLoad } from "@/components/staff/ui";
+import { FeeRequestModal } from "@/components/staff/fee-request-modal";
+import { TimelineModal } from "@/components/staff/timeline-modal";
 
-const CARD = "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
-const INPUT =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+const STATUSES: CandidateStatus[] = [
+  "NEW_ADMISSION", "ACTIVE", "PARTIAL_PAYMENT", "FEE_PENDING", "OVERDUE",
+  "PAYMENT_COMPLETED", "COURSE_COMPLETED", "DROPPED", "ON_HOLD",
+];
 
-const STATUS_STYLE: Record<LedgerRow["academicStatus"], string> = {
-  ACTIVE: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  COMPLETED: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-  DROPPED: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-};
-
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-
-export default function StaffLedgerPage() {
-  const [rows, setRows] = useState<LedgerRow[]>([]);
+export default function StaffCandidatesPage() {
   const [search, setSearch] = useState("");
+  const [term, setTerm] = useState("");
+  const [scope, setScope] = useState("all");
   const [status, setStatus] = useState("ALL");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [meId, setMeId] = useState<string | null>(null);
+  const [feeFor, setFeeFor] = useState<Candidate | null>(null);
+  const [historyFor, setHistoryFor] = useState<Candidate | null>(null);
+  const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null);
+  const session = useMockSession();
 
   useEffect(() => {
-    let cancelled = false;
-    const t = setTimeout(
-      () => {
-        setLoading(true);
-        listLedger({ search: search.trim() || undefined, status })
-          .then((r) => {
-            if (cancelled) return;
-            setRows(r);
-            setError(null);
-          })
-          .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Could not load students."))
-          .finally(() => !cancelled && setLoading(false));
-      },
-      search ? 300 : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [search, status]);
+    const t = setTimeout(() => setTerm(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    void fetchSessionUser().then((me) => setMeId((me as { id?: string } | null)?.id ?? null));
+  }, [session?.email]);
+
+  const load = useCallback(() => listCandidates({ search: term || undefined, scope }), [term, scope]);
+  const { data, error, loading, reload } = useLoad(load);
+  const rows = (data ?? []).filter((c) => status === "ALL" || c.status === status);
+
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    setMessage(null);
+    try {
+      await action();
+      setMessage({ text: done });
+      reload();
+    } catch (e) {
+      setMessage({ text: errorText(e), failed: true });
+    }
+  };
 
   return (
-    <div className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
-      <header>
-        <h1 className="text-xl font-black text-slate-900 dark:text-white">Student ledger</h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Academic status next to each student&apos;s fee position.</p>
-      </header>
+    <Page title="Candidates" subtitle="Fee position, status and follow-up history for each admission.">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input className={`${INPUT} sm:w-80`} aria-label="Search" placeholder="Search name, email, phone, course" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className={`${INPUT} sm:w-48`} aria-label="Assignment" value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="all">All candidates</option>
+          {session?.role === "staff" ? <option value="mine">Assigned to me</option> : null}
+        </select>
+        <select className={`${INPUT} sm:w-48`} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+        </select>
+      </div>
+      {message ? (
+        <p role="status" className={`text-xs font-semibold ${message.failed ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-300"}`}>{message.text}</p>
+      ) : null}
+      <Status loading={loading && !data} error={error} empty={!!data && rows.length === 0 && "No candidates match."} />
 
-      <section className={CARD}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative sm:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input className={`${INPUT} pl-8`} placeholder="Search name, email, phone, course" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <select className={`${INPUT} sm:w-44`} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="DROPPED">Dropped</option>
-          </select>
-        </div>
+      <ul className="space-y-3">
+        {rows.map((c) => (
+          <li key={c.enrollmentId} className={CARD}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-black text-slate-900 dark:text-white">{c.studentName}</p>
+                <p className={`text-[11px] ${MUTED}`}>{c.courseTitle} · {c.studentPhone ?? c.studentEmail}</p>
+                <p className={`text-[11px] ${MUTED}`}>
+                  {label(c.status)} · {c.assignedStaffName ? `with ${c.assignedStaffName}` : "unassigned"}
+                </p>
+              </div>
+              <ContactButtons phone={c.studentPhone} name={c.studentName} about={c.courseTitle} />
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+              {[
+                ["Total fee", inrCents(c.agreedFeeCents)],
+                ["Paid", inrCents(c.paidCents)],
+                ["Pending", inrCents(c.pendingCents)],
+                ["Due date", day(c.nextDueDate)],
+                ["Next follow-up", day(c.nextFollowUpAt)],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className={`text-[10px] font-bold uppercase ${MUTED}`}>{k}</dt>
+                  <dd className="font-bold text-slate-900 dark:text-white">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {meId && session?.role === "staff" && !c.assignedStaffId ? (
+                <button type="button" className={BTN} onClick={() => run(() => updateCandidate(c.enrollmentId, { assignedStaffId: meId }), "Assigned to you.")}>Assign to me</button>
+              ) : null}
+              <button type="button" className={BTN_GHOST} onClick={() => setHistoryFor(c)}>Activity and notes</button>
+              <button type="button" className={BTN_GHOST} onClick={() => setFeeFor(c)}>Request fee change</button>
+              {c.pendingCents > 0 ? (
+                <button type="button" className={BTN_GHOST} onClick={() => run(() => createBill(c.enrollmentId), "Bill created. See Bills.")}>Bill pending amount</button>
+              ) : null}
+              <select
+                className={`${INPUT} w-auto`}
+                aria-label={`Set status of ${c.studentName}`}
+                value={c.manualStatus ?? ""}
+                onChange={(e) => run(() => updateCandidate(c.enrollmentId, { candidateStatus: (e.target.value || null) as "ON_HOLD" | "DROPPED" | null }), "Status updated.")}
+              >
+                <option value="">Automatic status</option>
+                <option value="ON_HOLD">On hold</option>
+                <option value="DROPPED">Dropped</option>
+              </select>
+              {c.nextInstallmentItemId ? <a className={BTN_GHOST} href="/staff/fees">Log follow-up</a> : null}
+            </div>
+            <details className="mt-3">
+              <summary className={`cursor-pointer text-[11px] font-bold ${MUTED}`}>
+                History: {c.payments.length} payment(s), {c.followUps.length} follow-up(s)
+              </summary>
+              <ul className="mt-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                {c.payments.map((p) => (
+                  <li key={p.createdAt}>{day(p.createdAt)} · paid {inrCents(p.amountCents)}{p.paymentType ? ` (${label(p.paymentType)})` : ""}</li>
+                ))}
+                {c.followUps.map((f) => (
+                  <li key={f.id}>{day(f.createdAt)} · {f.staffName}: {label(f.outcome)}{f.notes ? ` — ${f.notes}` : ""}</li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
 
-        {error ? <p className="mt-4 text-xs font-semibold text-rose-600">{error}</p> : null}
-
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
-                <th className="py-2 pr-3">Student</th>
-                <th className="py-2 pr-3">Course</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3 text-right">Agreed</th>
-                <th className="py-2 pr-3 text-right">Paid</th>
-                <th className="py-2 pr-3 text-right">Balance</th>
-                <th className="py-2">Instalments</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500">
-                    <Loader2 className="mx-auto h-4 w-4 animate-spin" />
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500">
-                    No students match.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((r) => (
-                  <tr key={r.enrollmentId} className="border-b border-slate-100 dark:border-slate-800/70">
-                    <td className="py-3 pr-3">
-                      <p className="font-bold text-slate-900 dark:text-white">{r.studentName}</p>
-                      <p className="text-slate-500">{r.studentPhone ?? r.studentEmail}</p>
-                    </td>
-                    <td className="py-3 pr-3">{r.courseTitle}</td>
-                    <td className="py-3 pr-3">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[r.academicStatus]}`}>
-                        {r.academicStatus.charAt(0) + r.academicStatus.slice(1).toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 text-right">{inr(r.agreedFeeRupees)}</td>
-                    <td className="py-3 pr-3 text-right">{inr(r.paidRupees)}</td>
-                    <td className={`py-3 pr-3 text-right font-bold ${r.balanceRupees > 0 ? (r.hasOverdue ? "text-rose-600" : "text-amber-600") : "text-emerald-600"}`}>
-                      {inr(r.balanceRupees)}
-                    </td>
-                    <td className="py-3">
-                      {r.installmentsTotal > 0 ? `${r.installmentsPaid} paid · ${r.installmentsTotal - r.installmentsPaid} pending` : "No plan"}
-                      {r.hasOverdue ? <span className="ml-1 font-bold text-rose-600">(overdue)</span> : null}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+      {historyFor ? (
+        <TimelineModal enrollmentId={historyFor.enrollmentId} name={historyFor.studentName} onClose={() => setHistoryFor(null)} />
+      ) : null}
+      {feeFor ? (
+        <FeeRequestModal
+          target={{ type: "FEE_CHANGE", id: feeFor.enrollmentId, title: `${feeFor.studentName} · ${feeFor.courseTitle}`, currentCents: feeFor.agreedFeeCents }}
+          onClose={() => setFeeFor(null)}
+          onSent={() => setMessage({ text: "Sent for admin approval." })}
+        />
+      ) : null}
+    </Page>
   );
 }

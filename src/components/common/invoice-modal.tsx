@@ -269,7 +269,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
               )}
 
               <div className="flex justify-between border-t-2 border-slate-900 pt-2.5 text-sm font-black text-slate-950">
-                <span>Total Amount Paid:</span>
+                <span>{invoice.paymentStatus === "Pending" ? "Amount Due:" : "Total Amount Paid:"}</span>
                 <span className="font-mono text-[#2563EB] text-base">{formatINR(invoice.totalAmount)}</span>
               </div>
             </div>

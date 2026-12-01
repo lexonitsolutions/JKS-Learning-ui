@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, Loader2, Lock, ShieldAlert, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Lock, ShieldAlert, ShoppingCart, XCircle } from "lucide-react";
 import Link from "next/link";
 import {
   fetchMyFeatureAccess,
   requestFeatureAccess,
+  type AccessKind,
   type AiFeature,
   type FeatureAccessState,
 } from "@/lib/data/ai-api";
@@ -58,22 +59,25 @@ interface GateProps {
 
 /** Explains what is needed to use a feature and lets the student request approval. */
 export function FeatureAccessGate({ feature, title, state, onChanged, compact }: GateProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<AccessKind | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const canRequest = state.enrolled || feature !== "AI_MOCK_INTERVIEW";
+  const isInterview = feature === "AI_MOCK_INTERVIEW";
+  // Buying skips the course requirement, so it is offered until a purchase is waiting.
+  const showBuy = isInterview && !(state.status === "PENDING" && state.requestKind === "PURCHASE");
+  const canRequest = state.enrolled || !isInterview;
   const showRequest = canRequest && (state.status === "NONE" || state.status === "REJECTED");
 
-  async function request() {
-    setBusy(true);
+  async function request(kind: AccessKind) {
+    setBusy(kind);
     setError(null);
     try {
-      await requestFeatureAccess(feature);
+      await requestFeatureAccess(feature, kind);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send your request.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -102,7 +106,7 @@ export function FeatureAccessGate({ feature, title, state, onChanged, compact }:
             ) : (
               <XCircle className="h-3.5 w-3.5 text-rose-500" />
             )}
-            Enrolled in at least one course
+            Enrolled in at least one course (not needed with Buy &amp; use it)
           </li>
           <li className="flex items-center gap-2">
             {state.status === "APPROVED" ? (
@@ -121,19 +125,41 @@ export function FeatureAccessGate({ feature, title, state, onChanged, compact }:
         </p>
       )}
 
+      {showBuy && (
+        <p className="mt-3 text-[11px] text-slate-600 dark:text-slate-400">
+          Buy &amp; use it needs no course. No online payment is taken here: your request goes to an administrator, who
+          approves it and sets your interview attempts.
+        </p>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {showRequest && (
           <button
             type="button"
-            onClick={request}
-            disabled={busy}
+            onClick={() => void request("ACCESS")}
+            disabled={busy !== null}
             className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
           >
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {busy === "ACCESS" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {state.status === "REJECTED" ? "Request access again" : "Request access"}
           </button>
         )}
-        {!state.enrolled && feature === "AI_MOCK_INTERVIEW" && (
+        {showBuy && (
+          <button
+            type="button"
+            onClick={() => void request("PURCHASE")}
+            disabled={busy !== null}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
+          >
+            {busy === "PURCHASE" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ShoppingCart className="h-3.5 w-3.5" />
+            )}
+            Buy &amp; use it
+          </button>
+        )}
+        {!state.enrolled && isInterview && (
           <Link
             href="/dashboard/courses"
             className="text-xs font-semibold text-[#2563EB] underline-offset-2 hover:underline dark:text-blue-400"

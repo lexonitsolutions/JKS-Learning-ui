@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { AccessStatusBadge } from "@/components/common/feature-access-gate";
+import { InterviewAttemptsAdmin } from "@/components/admin/interview-attempts-admin";
 import {
   fetchFeatureAccessRequests,
   reviewFeatureAccessRequest,
   type AiFeature,
   type FeatureAccessRequestRow,
 } from "@/lib/data/ai-api";
+import { fetchInterviewSettings } from "@/lib/data/interview-api";
 
 const FEATURE_LABEL: Record<AiFeature, string> = {
   AI_MOCK_INTERVIEW: "AI Mock Interview",
@@ -28,6 +30,30 @@ export default function AdminAiAccessPage() {
   const [rows, setRows] = useState<FeatureAccessRequestRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [workingId, setWorkingId] = useState<string | null>(null);
+  const [section, setSection] = useState<"access" | "interviews">("access");
+  /** Attempts typed per request; blank rows start from the admin's default. */
+  const [attempts, setAttempts] = useState<Record<string, string>>({});
+  const [defaultAttempts, setDefaultAttempts] = useState(0);
+
+  useEffect(() => {
+    if (section !== "access") return;
+    // Only a prefill: without it the admin simply types the number.
+    fetchInterviewSettings()
+      .then((s) => setDefaultAttempts(s.defaultAttempts))
+      .catch(() => setDefaultAttempts(0));
+  }, [section]);
+
+  const attemptsFor = (id: string) =>
+    attempts[id] ?? (defaultAttempts > 0 ? String(Math.min(defaultAttempts, 100)) : "");
+  const validAttempts = (id: string) => {
+    const n = Number(attemptsFor(id));
+    return Number.isInteger(n) && n >= 1 && n <= 100;
+  };
+
+  useEffect(() => {
+    // Notifications link here with ?tab=interviews.
+    if (new URLSearchParams(window.location.search).get("tab") === "interviews") setSection("interviews");
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -54,7 +80,9 @@ export default function AdminAiAccessPage() {
     setWorkingId(row.id);
     setError(null);
     try {
-      await reviewFeatureAccessRequest(row.id, status, note);
+      const count =
+        status === "APPROVED" && row.feature === "AI_MOCK_INTERVIEW" ? Number(attemptsFor(row.id)) : undefined;
+      await reviewFeatureAccessRequest(row.id, status, note, count);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the request.");
@@ -71,6 +99,30 @@ export default function AdminAiAccessPage() {
       />
 
       <div className="flex-1 space-y-4 p-4 pt-3 sm:p-6 lg:p-8 lg:pt-4">
+        <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-surface-elevated" role="tablist" aria-label="Sections">
+          {(
+            [
+              ["access", "Feature access"],
+              ["interviews", "Interview attempts"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={section === id}
+              onClick={() => setSection(id)}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold ${section === id ? "bg-[#2563EB] text-white" : "text-slate-600 dark:text-slate-300"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {section === "interviews" ? (
+          <InterviewAttemptsAdmin />
+        ) : (
+        <>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
           {FILTERS.map((f) => (
             <button
@@ -122,7 +174,13 @@ export default function AdminAiAccessPage() {
                         <div className="font-semibold text-slate-900 dark:text-white">{r.user.name}</div>
                         <div className="text-slate-500 dark:text-slate-400">{r.user.email}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{FEATURE_LABEL[r.feature]}</td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{FEATURE_LABEL[r.feature]}
+                        {r.kind === "PURCHASE" && (
+                          <span className="ml-2 whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200">
+                            Buy &amp; use · no course needed
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
                         {new Date(r.createdAt).toLocaleDateString()}
                       </td>
@@ -130,10 +188,28 @@ export default function AdminAiAccessPage() {
                         <AccessStatusBadge status={r.status} />
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex items-center justify-end gap-2">
+                          {r.feature === "AI_MOCK_INTERVIEW" && r.status !== "APPROVED" && (
+                            <label className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-600 dark:text-slate-300">
+                              Attempts
+                              <input
+                                type="number"
+                                min={1}
+                                max={100}
+                                value={attemptsFor(r.id)}
+                                onChange={(e) => setAttempts((a) => ({ ...a, [r.id]: e.target.value }))}
+                                aria-label={`Interview attempts for ${r.user.name}`}
+                                className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 dark:border-slate-700 dark:bg-surface-elevated dark:text-white"
+                              />
+                            </label>
+                          )}
                           <button
                             type="button"
-                            disabled={workingId === r.id || r.status === "APPROVED"}
+                            disabled={
+                              workingId === r.id ||
+                              r.status === "APPROVED" ||
+                              (r.feature === "AI_MOCK_INTERVIEW" && !validAttempts(r.id))
+                            }
                             onClick={() => decide(r, "APPROVED")}
                             className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
                           >
@@ -156,6 +232,8 @@ export default function AdminAiAccessPage() {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </>
   );

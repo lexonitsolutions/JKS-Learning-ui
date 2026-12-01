@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
+import { SyllabusLifecycleModal } from "@/components/staff/syllabus-lifecycle";
 import React, { useState, useEffect, useRef } from "react";
 import {
   BookOpen,
@@ -33,6 +35,8 @@ interface SyllabusManagerViewProps {
 }
 
 export function SyllabusManagerView({ role }: SyllabusManagerViewProps) {
+  const isStaff = useIsStaff();
+  const [settingsFor, setSettingsFor] = useState<SyllabusTemplate | null>(null);
   const [templates, setTemplates] = useState<SyllabusTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -402,6 +406,15 @@ export function SyllabusManagerView({ role }: SyllabusManagerViewProps) {
                   </span>
 
                   <div className="flex items-center gap-1.5">
+                    {role === "admin" ? (
+                      <button
+                        type="button"
+                        onClick={() => setSettingsFor(tmpl)}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-surface-hover cursor-pointer"
+                      >
+                        {tmpl.status === "DRAFT" ? "Draft · " : ""}Versions &amp; batches
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => openEditModal(tmpl)}
@@ -410,7 +423,8 @@ export function SyllabusManagerView({ role }: SyllabusManagerViewProps) {
                     >
                       <Edit2 className="h-4 w-4" />
                     </button>
-                    <button
+                    {!isStaff && (
+<button
                       type="button"
                       onClick={() => handleDelete(tmpl)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
@@ -418,6 +432,7 @@ export function SyllabusManagerView({ role }: SyllabusManagerViewProps) {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+)}
                   </div>
                 </div>
               </div>
@@ -643,6 +658,9 @@ export function SyllabusManagerView({ role }: SyllabusManagerViewProps) {
             </div>
           </div>
         )}
+      {settingsFor ? (
+        <SyllabusLifecycleModal template={settingsFor} onClose={() => setSettingsFor(null)} onChanged={loadTemplates} />
+      ) : null}
       </div>
     </>
   );

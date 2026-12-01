@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { formatINR, formatINRCompact } from "@/lib/utils/format-money";
+import { EmiPlanModal } from "@/components/admin/emi-plan-modal";
 import {
   CreditCard,
   IndianRupee,
@@ -52,7 +53,6 @@ import {
   fetchStudentsWithFinancials,
   recordManualPayment,
   updateStudentFee,
-  createOrUpdateInstallmentPlan,
   type AdminFinancialOverview,
   type StudentFinancialRecord,
 } from "@/lib/data/payments-api";
@@ -74,6 +74,17 @@ type TabType = "students" | "referrals" | "coupons" | "invoices";
 
 export default function AdminPaymentsPage() {
   const [activeTab, setActiveTab] = useState<TabType>("students");
+
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<"All" | Invoice["paymentStatus"]>("All");
+
+  useEffect(() => {
+    // Deep links such as ?tab=invoices&status=Paid (dashboard revenue card).
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab === "students" || tab === "referrals" || tab === "coupons" || tab === "invoices") setActiveTab(tab);
+    const status = params.get("status");
+    if (status === "Paid" || status === "Pending" || status === "Refunded") setInvoiceStatusFilter(status);
+  }, []);
 
   // Overview Metrics from Backend
   const [overview, setOverview] = useState<AdminFinancialOverview | null>(null);
@@ -122,11 +133,6 @@ export default function AdminPaymentsPage() {
   const [feeChangeReason, setFeeChangeReason] = useState("");
   const [isSubmittingFee, setIsSubmittingFee] = useState(false);
 
-  // Configure EMI Form State
-  const [emiDownPayment, setEmiDownPayment] = useState<number>(0);
-  const [emiInstallmentsCount, setEmiInstallmentsCount] = useState<number>(3);
-  const [emiFrequency, setEmiFrequency] = useState<"MONTHLY" | "BIWEEKLY" | "WEEKLY">("MONTHLY");
-  const [isSubmittingEmi, setIsSubmittingEmi] = useState(false);
 
   // Referral Rejection / Payout Dialog States
   const [rejectingReward, setRejectingReward] = useState<AdminReferralReward | null>(null);
@@ -324,29 +330,6 @@ export default function AdminPaymentsPage() {
       alert(err?.message || "Failed to update student fee.");
     } finally {
       setIsSubmittingFee(false);
-    }
-  };
-
-  // Handle EMI Plan Setup
-  const handleConfigureEmi = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedStudentForEmi) return;
-    setIsSubmittingEmi(true);
-    try {
-      await createOrUpdateInstallmentPlan({
-        enrollmentId: selectedStudentForEmi.enrollmentId,
-        numberOfInstallments: Number(emiInstallmentsCount),
-        downPaymentCents: Math.round(Number(emiDownPayment) * 100),
-        frequency: emiFrequency,
-      });
-      setSelectedStudentForEmi(null);
-      setEmiDownPayment(0);
-      setEmiInstallmentsCount(3);
-      await loadOverviewAndStudents();
-    } catch (err: any) {
-      alert(err?.message || "Failed to configure installment plan.");
-    } finally {
-      setIsSubmittingEmi(false);
     }
   };
 
@@ -794,7 +777,8 @@ export default function AdminPaymentsPage() {
 
                             {st.hasInstallmentPlan && (
                               <span className={`text-[10px] font-semibold ${st.hasOverdueInstallment ? "text-rose-600" : "text-slate-500"}`}>
-                                EMI: {st.installmentPlan?.numberOfInstallments} parts {st.hasOverdueInstallment && "⚠️ Overdue"}
+                                EMI: {st.installmentPlan?.durationMonths ? `${st.installmentPlan.durationMonths} mo · ` : ""}
+                                {st.installmentPlan?.numberOfInstallments} parts {st.hasOverdueInstallment && "⚠️ Overdue"}
                               </span>
                             )}
                           </div>
@@ -832,7 +816,6 @@ export default function AdminPaymentsPage() {
                               type="button"
                               onClick={() => {
                                 setSelectedStudentForEmi(st);
-                                setEmiDownPayment(Math.min(st.paidRupees, st.agreedFeeRupees));
                               }}
                               title="Configure Installment / EMI Plan"
                               className="px-2.5 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 text-[11px] font-bold transition flex items-center gap-1"
@@ -1026,6 +1009,18 @@ export default function AdminPaymentsPage() {
                 />
               </div>
 
+              <select
+                value={invoiceStatusFilter}
+                onChange={(e) => setInvoiceStatusFilter(e.target.value as typeof invoiceStatusFilter)}
+                aria-label="Filter invoices by status"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none dark:border-slate-700 dark:bg-input-bg dark:text-white"
+              >
+                <option value="All">All statuses</option>
+                <option value="Paid">Settled (paid)</option>
+                <option value="Pending">Pending</option>
+                <option value="Refunded">Refunded</option>
+              </select>
+
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
@@ -1059,6 +1054,7 @@ export default function AdminPaymentsPage() {
                     </tr>
                   ) : (
                     invoices
+                      .filter((inv) => invoiceStatusFilter === "All" || inv.paymentStatus === invoiceStatusFilter)
                       .filter((inv) => {
                         if (!invoiceSearchQuery) return true;
                         const q = invoiceSearchQuery.toLowerCase();
@@ -1334,99 +1330,12 @@ export default function AdminPaymentsPage() {
 
         {/* ── MODAL 3: CONFIGURE EMI PLAN ─────────────────────────────────── */}
         {selectedStudentForEmi && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-surface-secondary">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-purple-600" /> Configure Student EMI Plan
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudentForEmi(null)}
-                  className="text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <form onSubmit={handleConfigureEmi} className="mt-4 space-y-3">
-                <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
-                  <div className="font-bold text-slate-900 dark:text-white">{selectedStudentForEmi.studentName}</div>
-                  <div className="text-slate-500">{selectedStudentForEmi.courseTitle}</div>
-                  <div className="mt-1 font-semibold text-slate-900 dark:text-white">
-                    Total Payable: {formatINR(selectedStudentForEmi.agreedFeeRupees)}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Down Payment / Initial Payment (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max={selectedStudentForEmi.agreedFeeRupees}
-                    value={emiDownPayment}
-                    onChange={(e) => setEmiDownPayment(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-input-bg dark:text-white"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Number of Parts
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="12"
-                      value={emiInstallmentsCount}
-                      onChange={(e) => setEmiInstallmentsCount(Number(e.target.value))}
-                      required
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-input-bg dark:text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Frequency
-                    </label>
-                    <select
-                      value={emiFrequency}
-                      onChange={(e) => setEmiFrequency(e.target.value as any)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-input-bg dark:text-white"
-                    >
-                      <option value="MONTHLY">Monthly (Every 30d)</option>
-                      <option value="BIWEEKLY">Bi-weekly (Every 14d)</option>
-                      <option value="WEEKLY">Weekly (Every 7d)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-purple-100 bg-purple-50/50 p-2.5 text-xs text-purple-900 dark:border-purple-900/50 dark:bg-purple-950/20 dark:text-purple-300">
-                  Remaining ₹{Math.max(0, selectedStudentForEmi.agreedFeeRupees - emiDownPayment)} will be split into {emiInstallmentsCount} equal scheduled installments of approx. ₹{Math.round(Math.max(0, selectedStudentForEmi.agreedFeeRupees - emiDownPayment) / (emiInstallmentsCount || 1))}.
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStudentForEmi(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmittingEmi}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-5 py-2 text-xs font-bold text-white hover:bg-purple-700 transition disabled:opacity-50"
-                  >
-                    {isSubmittingEmi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save EMI Plan"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <EmiPlanModal
+            key={selectedStudentForEmi.enrollmentId}
+            student={selectedStudentForEmi}
+            onClose={() => setSelectedStudentForEmi(null)}
+            onSaved={loadOverviewAndStudents}
+          />
         )}
 
         {/* ── MODAL 4: STUDENT FINANCIAL HISTORY & AUDIT LOGS ─────────────── */}

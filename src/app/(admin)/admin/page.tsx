@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   Users,
   IndianRupee,
+  ArrowUpRight,
   BookOpen,
   GraduationCap,
   ChevronDown,
@@ -38,6 +39,7 @@ interface PlatformSummary {
   enrollmentCount: number;
   courseCount: number;
   trackCount: number;
+  activeCourseCount?: number;
   revenueCents: number;
   revenueRupees: number;
   aiInterviewCount: number;
@@ -240,7 +242,8 @@ export default function AdminDashboardPage() {
   }, [students]);
 
   const liveCourses = useAllCourses();
-  const activeCourseCount = summary?.courseCount !== undefined ? summary.courseCount : liveCourses.length;
+  const activeCourseCount =
+    summary?.activeCourseCount ?? liveCourses.filter((c) => c.status === "Published").length;
   const activeTrackCount = summary?.trackCount !== undefined ? summary.trackCount : new Set(liveCourses.map((c) => c.track)).size;
 
   const totalEnrollmentsCount = summary?.enrollmentCount ?? recentEnrollments.length;
@@ -252,6 +255,7 @@ export default function AdminDashboardPage() {
       icon: Users,
       value: `${totalStudents}`,
       label: "Registered Students",
+      href: "/admin/students",
       growth: `${activeStudentsCount} active in courses`,
       color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50",
     },
@@ -259,6 +263,7 @@ export default function AdminDashboardPage() {
       icon: IndianRupee,
       value: formatINRCompact(totalRevenue),
       label: "Revenue (Settled)",
+      href: "/admin/payments?tab=invoices&status=Paid",
       growth: `${invoices.filter((i) => i.paymentStatus === "Paid" && i.totalAmount > 0).length} paid invoices`,
       color: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50",
     },
@@ -266,6 +271,7 @@ export default function AdminDashboardPage() {
       icon: BookOpen,
       value: `${activeCourseCount}`,
       label: "Active Courses",
+      href: "/admin/courses?status=Published",
       growth: `${activeTrackCount} Learning Tracks (Full Stack, SAP)`,
       color: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50",
     },
@@ -273,6 +279,7 @@ export default function AdminDashboardPage() {
       icon: GraduationCap,
       value: `${totalEnrollmentsCount}`,
       label: "Batch Enrollments",
+      href: "/admin/batches?view=overview",
       growth: `${recentEnrollments.filter((e) => e.progress > 0).length} actively learning`,
       color: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50",
     },
@@ -430,11 +437,17 @@ export default function AdminDashboardPage() {
             const Icon = card.icon;
             return (
               <TiltCard key={card.label}>
-                <div className="group relative flex h-full flex-col justify-between rounded-[20px] border border-white/70 dark:border-slate-800/80 bg-white/75 dark:bg-surface-secondary/90 p-3.5 sm:p-5 lg:p-6 shadow-[0_8px_30px_rgb(20,50,100,0.06)] dark:shadow-none backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_35px_rgba(20,50,100,0.1)] dark:hover:border-border-strong">
+                <Link
+                  href={card.href}
+                  aria-label={`${card.label}: view details`}
+                  className="block h-full cursor-pointer rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                >
+                <div className="group relative flex h-full flex-col justify-between rounded-[20px] border border-white/70 dark:border-slate-800/80 bg-white/75 dark:bg-surface-secondary/90 p-3.5 sm:p-5 lg:p-6 shadow-[0_8px_30px_rgb(20,50,100,0.06)] dark:shadow-none backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_35px_rgba(20,50,100,0.1)] hover:border-blue-300 dark:hover:border-border-strong">
                   <div className="flex items-start justify-between">
                     <div className={`flex h-8 w-8 sm:h-10 sm:w-10 lg:h-11 lg:w-11 items-center justify-center rounded-xl sm:rounded-full ${card.color} shadow-xs transition-transform duration-300 group-hover:scale-105`}>
                       <Icon className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.2]" />
                     </div>
+                    <ArrowUpRight className="h-4 w-4 text-slate-300 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#2563EB] dark:text-slate-600" />
                   </div>
 
                   <div className="mt-2.5 sm:mt-4">
@@ -461,6 +474,7 @@ export default function AdminDashboardPage() {
                     )}
                   </div>
                 </div>
+                </Link>
               </TiltCard>
             );
           })}

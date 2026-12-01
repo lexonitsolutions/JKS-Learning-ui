@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsStaff } from "@/lib/auth/use-is-staff";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -90,6 +91,7 @@ function ConfirmDelete({
 }
 
 export default function AdminSuccessStoriesPage() {
+  const isStaff = useIsStaff();
   const [tab, setTab] = useState<"" | StoryStatus>("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -265,7 +267,9 @@ export default function AdminSuccessStoriesPage() {
                             ) : (
                               <button disabled={busy} onClick={() => run(s.id, () => adminStoryAction(s.id, "unpublish"), `${s.studentName}'s story is now a draft.`)} className={iconBtn} aria-label={`Unpublish ${s.studentName}`} title="Unpublish"><Undo2 className="h-3.5 w-3.5" /></button>
                             )}
-                            <button disabled={busy} onClick={() => setToDelete(s)} className={`${iconBtn} text-rose-600`} aria-label={`Delete ${s.studentName}`} title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
+                            {!isStaff && (
+<button disabled={busy} onClick={() => setToDelete(s)} className={`${iconBtn} text-rose-600`} aria-label={`Delete ${s.studentName}`} title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
+)}
                             {busy && <Loader2 className="ml-1 h-4 w-4 animate-spin self-center text-slate-400" aria-label="Working" />}
                           </div>
                         </td>

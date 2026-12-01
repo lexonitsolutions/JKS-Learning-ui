@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef } from "react";
-import { ArrowDown, ChevronLeft, ChevronRight, Quote } from "lucide-react";
-import type { PublicStory } from "@/lib/data/success-stories-api";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDown, ChevronLeft, ChevronRight, Quote, Star } from "lucide-react";
+import { isSampleStory, type PublicStory } from "@/lib/data/success-stories-api";
+import { fetchRepuReviews, type GoogleReview } from "@/lib/data/repu-reviews";
+import { RepuCredit } from "@/components/common/repu-credit";
 import { Marquee } from "@/components/ui/marquee";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { Avatar } from "./story-parts";
@@ -88,32 +90,102 @@ export function TransitionRail({ stories }: { stories: PublicStory[] }) {
   );
 }
 
-/** Written words from learners, drifting in two opposing rows (static grid under reduced motion). */
-export function VoicesWall({ stories }: { stories: PublicStory[] }) {
-  const reduced = useReducedMotion();
-  const items = stories.filter((s) => s.testimonial || s.summary).slice(0, 12);
-  if (items.length < 3) return null;
-  const half = Math.ceil(items.length / 2);
-  const rows = [items.slice(0, half), items.slice(half).length ? items.slice(half) : items];
+interface Voice {
+  id: string;
+  name: string;
+  detail: string;
+  quote: string;
+  avatar: ReactNode;
+  /** Set on Google reviews. */
+  rating?: number;
+}
 
-  const card = (s: PublicStory) => (
+function ReviewAvatar({ review }: { review: GoogleReview }) {
+  const [failed, setFailed] = useState(false);
+  return review.photo && !failed ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={review.photo} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} className="h-10 w-10 shrink-0 rounded-full object-cover" />
+  ) : (
+    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-fill text-sm font-bold text-white">
+      {review.author.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function VoiceCard({ voice, full = false }: { voice: Voice; full?: boolean }) {
+  return (
     <figure
-      key={s.id}
-      className="flex w-[300px] shrink-0 flex-col justify-between rounded-3xl border border-border bg-white p-6 text-text-heading shadow-sm sm:w-[360px] dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+      className={`${full ? "w-full" : "w-[300px] shrink-0 sm:w-[360px]"} flex flex-col justify-between rounded-3xl border border-border bg-white p-6 text-text-heading shadow-sm dark:border-white/10 dark:bg-white/[0.05] dark:text-white`}
     >
-      <Quote className="h-6 w-6 text-primary-blue" aria-hidden="true" />
-      <blockquote className="mt-4 line-clamp-5 text-[0.95rem] leading-relaxed text-text-body">
-        {s.testimonial || s.summary}
-      </blockquote>
+      <div className="flex items-center justify-between gap-3">
+        <Quote className="h-6 w-6 text-primary-blue" aria-hidden="true" />
+        {voice.rating ? (
+          <span className="inline-flex gap-0.5" role="img" aria-label={`${voice.rating} out of 5 stars`}>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Star key={i} aria-hidden="true" className={`h-4 w-4 ${i <= voice.rating! ? "fill-[#FBBC05] text-[#FBBC05]" : "text-slate-300 dark:text-slate-600"}`} />
+            ))}
+          </span>
+        ) : null}
+      </div>
+      {voice.quote ? (
+        <blockquote className={`mt-4 break-words text-[0.95rem] leading-relaxed text-text-body ${full ? "whitespace-pre-line" : "line-clamp-5"}`}>
+          {voice.quote}
+        </blockquote>
+      ) : (
+        <p className="mt-4 text-[0.95rem] italic text-text-body">Rated {voice.rating} out of 5 on Google.</p>
+      )}
       <figcaption className="mt-5 flex items-center gap-3">
-        <Avatar story={s} size={40} />
+        {voice.avatar}
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{s.studentName}</span>
-          <span className="block truncate text-xs text-text-body">{roleLine(s) ?? s.course}</span>
+          <span className="block truncate text-sm font-semibold">{voice.name}</span>
+          <span className="block truncate text-xs text-text-body">{voice.detail}</span>
         </span>
       </figcaption>
     </figure>
   );
+}
+
+/**
+ * Google reviews and learners' written words, drifting in two opposing rows
+ * (static grid under reduced motion), with every one readable in full.
+ */
+export function VoicesWall({ stories }: { stories: PublicStory[] }) {
+  const reduced = useReducedMotion();
+  const [reviews, setReviews] = useState<GoogleReview[]>([]);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void fetchRepuReviews(ctrl.signal).then((rows) => {
+      if (!ctrl.signal.aborted) setReviews(rows);
+    });
+    return () => ctrl.abort();
+  }, []);
+
+  const items: Voice[] = [
+    ...reviews.map((r) => ({
+      id: r.id,
+      name: r.author,
+      detail: [r.ago, "Google"].filter(Boolean).join(" · "),
+      quote: r.text,
+      rating: r.rating,
+      avatar: <ReviewAvatar review={r} />,
+    })),
+    ...stories
+      .filter((s) => (s.testimonial || s.summary) && !isSampleStory(s))
+      .map((s) => ({
+        id: s.id,
+        name: s.studentName,
+        detail: roleLine(s) ?? s.course ?? "",
+        quote: s.testimonial || s.summary || "",
+        avatar: <Avatar story={s} size={40} />,
+      })),
+  ];
+  if (items.length < 3) return null;
+  const half = Math.ceil(items.length / 2);
+  const rows = [items.slice(0, half), items.slice(half)];
+  // Each card adds time to the loop, so a long row does not scroll faster.
+  const duration = { "--duration": `${Math.max(60, half * 7)}s` } as CSSProperties;
 
   return (
     <section aria-labelledby="ss-voices-title" className="overflow-hidden bg-bg-light py-16 dark:bg-[#0B1F3A] lg:py-24">
@@ -128,19 +200,37 @@ export function VoicesWall({ stories }: { stories: PublicStory[] }) {
         </h2>
       </div>
 
-      {reduced ? (
-        <div className="mx-auto mt-10 grid max-w-[1320px] gap-4 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-12">
-          {items.slice(0, 6).map(card)}
+      {showAll || reduced ? (
+        <div id="ss-voices-all" className="mx-auto mt-10 grid max-w-[1320px] items-start gap-4 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-12">
+          {(showAll ? items : items.slice(0, 6)).map((v) => (
+            <VoiceCard key={v.id} voice={v} full />
+          ))}
         </div>
-      ) : (
-        <div className="mt-10 space-y-4">
+      ) : null}
+      {!reduced && (
+        // Kept mounted but hidden while the full list is open.
+        <div className={`mt-10 space-y-4 ${showAll ? "hidden" : ""}`}>
           {rows.map((row, i) => (
-            <Marquee key={i} pauseOnHover reverse={i === 1} repeat={3} className="[--duration:60s]">
-              {row.map(card)}
+            <Marquee key={i} pauseOnHover reverse={i === 1} repeat={3} style={duration}>
+              {row.map((v) => (
+                <VoiceCard key={v.id} voice={v} />
+              ))}
             </Marquee>
           ))}
         </div>
       )}
+
+      <div className="mt-8 flex flex-col items-center gap-2 px-5">
+        <button
+          type="button"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((v) => !v)}
+          className="min-h-11 cursor-pointer rounded-full border border-border bg-white px-6 text-sm font-semibold text-primary-ink hover:bg-bg-light focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-blue/40 dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
+        >
+          {showAll ? "Show fewer" : `Read all ${items.length} in full`}
+        </button>
+        {reviews.length > 0 && <RepuCredit />}
+      </div>
     </section>
   );
 }

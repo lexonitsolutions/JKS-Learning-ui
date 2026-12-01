@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/site";
 import { fetchBlogArticle } from "@/lib/data/blog-api";
 import { BlogCardView, Cover, Meta, formatPostDate } from "@/components/blog/blog-ui";
 import { ShareButtons } from "@/components/blog/share-buttons";
+import { LinkPreviewCard } from "@/components/blog/link-preview-card";
 
 type Params = { slug: string };
 
@@ -114,14 +115,28 @@ export default async function ArticlePage({ params }: { params: Promise<Params> 
           </div>
         </header>
 
-        {post.coverImageUrl && (
+        {post.coverImageUrl && post.kind !== "EXTERNAL_LINK" && (
           <figure className="mt-8 overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800">
             <div className="aspect-[16/9]"><Cover post={post} priority /></div>
           </figure>
         )}
 
         {/* `content` was sanitised against an allow-list by the API when it was saved. */}
-        {post.content.trim() ? (
+        {post.kind === "EXTERNAL_LINK" ? (
+          <div className="mt-8">
+            <LinkPreviewCard
+              url={post.externalUrl ?? ""}
+              siteName={post.externalSiteName}
+              title={post.title}
+              description={post.excerpt}
+              image={post.coverImageUrl}
+              author={post.externalAuthor}
+            />
+            <p className="mt-3 text-xs text-[#696969] dark:text-slate-400">
+              This article is hosted on an external site. JKS Learning shows a preview and links to the original.
+            </p>
+          </div>
+        ) : post.content.trim() ? (
           <div className="article-prose mt-8" dangerouslySetInnerHTML={{ __html: post.content }} />
         ) : (
           <p className="mt-8 text-[#696969]">This article has no content yet.</p>
