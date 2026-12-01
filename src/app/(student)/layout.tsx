@@ -5,6 +5,8 @@ import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { AmbientPageBackground } from "@/components/ui/ambient-page-background";
 import { StudentPhoneGuard } from "@/components/common/student-phone-guard";
 import { StudentAuthGuard } from "@/components/common/student-auth-guard";
+import { AccessGate } from "@/components/access/access-gate";
+import { VIEW_COOKIE } from "@/lib/access/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +35,9 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const pathname = (await headers()).get("x-pathname") || "";
   const isLearningPlayer = pathname.startsWith("/dashboard/my-courses/");
   if (!isLearningPlayer) {
-    if (session?.role === "admin" || session?.email?.toLowerCase() === "lexonitservices@gmail.com") {
+    const isAdmin = session?.role === "admin" || session?.email?.toLowerCase() === "lexonitservices@gmail.com";
+    // An administrator may look at this workspace after choosing it in Settings.
+    if (isAdmin && cookieStore.get(VIEW_COOKIE)?.value !== "student") {
       redirect("/admin");
     }
     if (session?.role === "instructor") {
@@ -52,8 +56,10 @@ export default async function StudentLayout({ children }: { children: React.Reac
       <AmbientPageBackground />
       <StudentAuthGuard />
       <DashboardSidebar role="student" />
-      <StudentPhoneGuard />
-      <main className="relative flex flex-1 flex-col min-w-0">{children}</main>
+      {session?.role === "admin" ? null : <StudentPhoneGuard />}
+      <main className="relative flex flex-1 flex-col min-w-0">
+        <AccessGate>{children}</AccessGate>
+      </main>
     </div>
   );
 }

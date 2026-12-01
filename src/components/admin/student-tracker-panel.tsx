@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { TrackerOverview } from "@/components/tracker/tracker-overview";
 import { TrackerWorkspace } from "@/components/tracker/tracker-workspace";
+import { TrackerAiCheck } from "@/components/admin/tracker-ai-check";
 import { exportStudentTrackers, listTrackers, type TrackerSummary } from "@/lib/data/tracker-api";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -72,7 +73,10 @@ export function StudentTrackerPanel({ studentId, studentName }: { studentId: str
         </div>
       )}
       {selected ? (
-        <TrackerWorkspace key={selected} scope={{ kind: "admin", studentId }} enrollmentId={selected} onDirtyChange={setDirty} />
+        <>
+          <TrackerAiCheck key={`check-${selected}`} studentId={studentId} enrollmentId={selected} unsaved={dirty} />
+          <TrackerWorkspace key={selected} scope={{ kind: "admin", studentId }} enrollmentId={selected} onDirtyChange={setDirty} />
+        </>
       ) : (
         <TrackerOverview list={list} action="Open tracker" emptyText="This student has no course enrollments to track." onOpen={(t) => choose(t.enrollmentId)} />
       )}

@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAccess, useWorkspaceView } from "@/lib/access/use-access";
 import { useMockSession, logoutMockSession, performLogout } from "@/lib/auth/use-mock-auth";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { JksLogo } from "@/components/common/jks-logo";
@@ -159,16 +160,28 @@ const SIDEBAR_STORAGE_KEY = "jks_sidebar_collapsed";
 export function DashboardSidebar({ role = "student" }: { role?: "student" | "admin" | "instructor" | "head" | "staff" }) {
   const pathname = usePathname();
   const session = useMockSession();
-  // Staff share some /admin pages; they keep their own navigation there.
-  const isStaff = role === "staff" || (role === "admin" && session?.role === "staff");
-  const isAdmin = role === "admin" && !isStaff;
-  const isInstructor = role === "instructor";
-  const isHead = role === "head";
+  const { ready, isAdmin: adminAccount, granted, allows } = useAccess();
+  const view = useWorkspaceView();
+  // On an /admin page, someone who is not an admin keeps their own navigation,
+  // and so does an admin who is looking at the staff workspace.
+  const shared = role === "admin" && STAFF_SEC_NAV.some((i) => pathname.startsWith(i.href));
+  const workspace =
+    role !== "admin"
+      ? role
+      : session && session.role !== "admin"
+        ? session.role
+        : shared && view === "staff"
+          ? "staff"
+          : "admin";
+  const isStaff = workspace === "staff";
+  const isAdmin = workspace === "admin";
+  const isInstructor = workspace === "instructor";
+  const isHead = workspace === "head";
   // Instructors and heads sign in with an API account (no Clerk profile), so they
   // share how their name, email and initials are resolved.
   const isStaffAccount = isInstructor || isHead || isStaff;
 
-  const mainItems = isAdmin
+  const baseMain = isAdmin
     ? ADMIN_MAIN_NAV
     : isStaff
     ? STAFF_MAIN_NAV
@@ -177,7 +190,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
     : isInstructor
     ? INSTRUCTOR_MAIN_NAV
     : STUDENT_MAIN_NAV;
-  const secItems = isAdmin
+  const baseSec = isAdmin
     ? ADMIN_SEC_NAV
     : isStaff
     ? STAFF_SEC_NAV
@@ -186,6 +199,20 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
     : isInstructor
     ? INSTRUCTOR_SEC_NAV
     : STUDENT_SEC_NAV;
+  // Nothing is listed until it is known what this person may see, so a page
+  // that is switched off never flashes into view.
+  const visible = (items: NavItem[]) => (adminAccount ? items : ready ? items.filter((i) => allows(i.href)) : []);
+  const mainItems = visible(baseMain);
+  const secItems = [
+    ...visible(baseSec),
+    ...granted
+      .filter((g) => ![...baseMain, ...baseSec].some((i) => i.href === g.path))
+      .map((g) => ({
+        href: g.path,
+        label: g.label,
+        icon: [...ADMIN_MAIN_NAV, ...ADMIN_SEC_NAV].find((i) => i.href === g.path)?.icon ?? ShieldCheck,
+      })),
+  ];
   const rootHref = isAdmin ? "/admin" : isStaff ? "/staff" : isHead ? "/head" : isInstructor ? "/instructor" : "/dashboard";
 
   const [isCollapsed, setIsCollapsed] = useState(false);

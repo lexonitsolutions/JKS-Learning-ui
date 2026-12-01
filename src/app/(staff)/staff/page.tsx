@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { getMyDay, type WorkQueue } from "@/lib/api/staff-work-api";
+import { useAccess } from "@/lib/access/use-access";
 import { BTN, BTN_GHOST, CARD, ContactButtons, MUTED, Page, Status, useLoad } from "@/components/staff/ui";
 
 const GROUPS: { key: WorkQueue["group"]; name: string }[] = [
@@ -47,6 +48,7 @@ function Queue({ q }: { q: WorkQueue }) {
 }
 
 export default function StaffMyDayPage() {
+  const { allows } = useAccess();
   const { data, error, loading, reload } = useLoad(getMyDay);
   const h = data?.headline;
   const active = (data?.queues ?? []).filter((q) => q.count > 0);
@@ -58,11 +60,17 @@ export default function StaffMyDayPage() {
       subtitle="What needs your attention today, most urgent first."
       actions={
         <>
-          <Link href="/staff/leads" className={BTN}>Add lead</Link>
-          <Link href="/staff/tasks" className={BTN_GHOST}>New task</Link>
-          <Link href="/staff/bills" className={BTN_GHOST}>Create bill</Link>
-          <Link href="/admin/events/new" className={BTN_GHOST}>Create event</Link>
-          <Link href="/admin/jobs/new" className={BTN_GHOST}>Post job</Link>
+          {[
+            ["/staff/leads", "Add lead"],
+            ["/staff/tasks", "New task"],
+            ["/staff/bills", "Create bill"],
+            ["/admin/events/new", "Create event"],
+            ["/admin/jobs/new", "Post job"],
+          ]
+            .filter(([href]) => allows(href))
+            .map(([href, name], i) => (
+              <Link key={href} href={href} className={i === 0 ? BTN : BTN_GHOST}>{name}</Link>
+            ))}
           <button type="button" className={BTN_GHOST} onClick={reload} disabled={loading}>Refresh</button>
         </>
       }
@@ -76,7 +84,7 @@ export default function StaffMyDayPage() {
               { name: "Pending collections", value: `₹${h.pendingCollectionsRupees.toLocaleString("en-IN")}`, hint: "Overdue instalments", href: "/staff/fees" },
               { name: "Tasks due today", value: h.tasksDueToday, hint: `${h.overdueTasks} overdue · ${h.completedToday} done today`, href: "/staff/tasks" },
               { name: "Pending approvals", value: h.pendingApprovals, hint: "Requests you raised", href: "/staff/approvals" },
-            ].map((k) => (
+            ].filter((k) => allows(k.href)).map((k) => (
               <Link key={k.name} href={k.href} className={`${CARD} block hover:border-[#2563EB]`}>
                 <p className={`text-[11px] font-bold uppercase tracking-wide ${MUTED}`}>{k.name}</p>
                 <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{k.value}</p>
