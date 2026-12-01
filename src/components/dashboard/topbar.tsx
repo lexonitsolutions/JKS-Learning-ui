@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMockSession, performLogout } from "@/lib/auth/use-mock-auth";
+import { useAccess } from "@/lib/access/use-access";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { useNotifications } from "@/lib/data/notifications-store";
@@ -125,9 +126,12 @@ export function DashboardTopbar({
     };
   }, []);
 
-  const isAdmin = pathname.startsWith("/admin");
+  const { isAdmin: adminAccount, allows } = useAccess();
+  // Someone given one admin page is not shown the administrator's menus on it.
+  const onAdminPage = pathname.startsWith("/admin");
+  const isAdmin = onAdminPage && (!session || session.role === "admin");
   const isInstructor = pathname.startsWith("/instructor");
-  const exploreSections = isAdmin
+  const allSections = isAdmin
     ? ADMIN_EXPLORE_SECTIONS
     : isInstructor
     ? [
@@ -137,6 +141,8 @@ export function DashboardTopbar({
         { label: "Platform Analytics", href: "/instructor/analytics", icon: Sparkles },
       ]
     : STUDENT_EXPLORE_SECTIONS;
+  const exploreSections =
+    onAdminPage && !isAdmin ? [] : adminAccount ? allSections : allSections.filter((s) => allows(s.href));
 
   const clerkEmail = clerkUser?.primaryEmailAddress?.emailAddress || clerkUser?.emailAddresses?.[0]?.emailAddress;
   const clerkName = clerkUser?.fullName || [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ") || clerkUser?.username;
@@ -256,7 +262,7 @@ export function DashboardTopbar({
           <ThemeToggle variant="ghost" />
 
           {/* Explore Dropdown Button */}
-          <div ref={exploreRef} className="relative">
+          <div ref={exploreRef} className={`relative ${exploreSections.length ? "" : "hidden"}`}>
             <button
               type="button"
               onClick={() => setExploreOpen(!exploreOpen)}
@@ -512,7 +518,7 @@ export function DashboardTopbar({
 
                   {/* Navigation Links */}
                   <div className="space-y-0.5 py-1">
-                    {!isAdmin && !isInstructor && (
+                    {!isAdmin && !isInstructor && (!session || session.role === "student") && (
                       <>
                         <Link
                           href="/dashboard/profile"

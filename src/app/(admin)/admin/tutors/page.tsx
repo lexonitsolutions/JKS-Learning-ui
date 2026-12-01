@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Plus, Users, BookOpen, Star, Search, Mail, Trash2, KeyRound, ShieldCheck, Pencil, Layers } from "lucide-react";
+import { Plus, Users, BookOpen, Star, Search, Mail, Trash2, KeyRound, ShieldCheck, Pencil, Layers, Lock } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { AddInstructorModal } from "@/components/admin/add-instructor-modal";
+import { PageAccessModal } from "@/components/access/page-picker";
 import { EditInstructorModal } from "@/components/admin/edit-instructor-modal";
 import { TiltCard } from "@/components/interactions/tilt-card";
 import { Reveal } from "@/lib/motion/reveal";
@@ -18,6 +19,7 @@ export default function AdminInstructorsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingInstructor, setEditingInstructor] = useState<StoredInstructor | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [accessFor, setAccessFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Lecturers are INSTRUCTOR rows in the database, not browser-local state, so
@@ -225,6 +227,14 @@ export default function AdminInstructorsPage() {
                       </span>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400">Workspace Access Granted</span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setAccessFor(inst.id)}
+                      aria-label={`Page access for ${inst.name}`}
+                      className="mt-1 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-700 dark:text-slate-200 dark:hover:text-blue-400"
+                    >
+                      <Lock className="h-3.5 w-3.5" /> Page access
+                    </button>
                   </div>
                 </div>
               </TiltCard>
@@ -232,6 +242,8 @@ export default function AdminInstructorsPage() {
           </Reveal>
         )}
       </div>
+
+      {accessFor ? <PageAccessModal userId={accessFor} onClose={() => setAccessFor(null)} /> : null}
 
       {/* Add Instructor Modal */}
       <AddInstructorModal

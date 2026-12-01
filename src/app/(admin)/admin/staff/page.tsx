@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, KeyRound, Loader2, Plus, Power, Trash2, UserPlus } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/base-url";
 import { PasswordInput } from "@/components/common/password-input";
+import { NO_CHANGES, PageAccessModal } from "@/components/access/page-picker";
+import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
+import type { PageAccess } from "@/lib/api/access-api";
 
 const CARD = "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
 const LABEL = "block min-w-0 space-y-1 text-[11px] font-bold text-slate-600 dark:text-slate-300";
@@ -60,6 +63,8 @@ export default function AdminStaffPage() {
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [newAccess, setNewAccess] = useState<PageAccess>(NO_CHANGES);
+  const [accessFor, setAccessFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -129,9 +134,14 @@ export default function AdminStaffPage() {
         const fallback = res.status === 403 ? "Only the super admin can create staff accounts." : "Could not create the account.";
         throw new Error(await errorMessage(res, fallback));
       }
+      const created = (await res.json()) as { id: string };
+      const accessProblem = await applyNewAccountAccess(created.id, newAccess);
       setForm({ name: "", email: "", phone: "", password: "" });
+      setNewAccess(NO_CHANGES);
       setShowForm(false);
+      if (accessProblem) setNotice(null);
       await load();
+      if (accessProblem) setError(accessProblem);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not create the account.");
     } finally {
@@ -178,12 +188,17 @@ export default function AdminStaffPage() {
           <button disabled={saving} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60">
             <UserPlus className="h-4 w-4" /> {saving ? "Creating…" : "Create account"}
           </button>
+          <div className="sm:col-span-2 xl:col-span-5">
+            <NewAccountAccess role="STAFF" value={newAccess} onChange={setNewAccess} />
+          </div>
           {formError ? <p role="alert" className="text-xs font-semibold text-rose-600 sm:col-span-2 xl:col-span-5">{formError}</p> : null}
         </form>
       ) : null}
 
       {notice ? <p className="text-xs font-semibold text-emerald-600">{notice}</p> : null}
       {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
+
+      {accessFor ? <PageAccessModal userId={accessFor} onClose={() => setAccessFor(null)} /> : null}
 
       <section className={CARD}>
         {loading ? (
@@ -236,6 +251,9 @@ export default function AdminStaffPage() {
                       </button>
                     </div>
                     <ResetPassword staffId={s.id} name={s.name} />
+                    <button type="button" onClick={() => setAccessFor(s.id)} className="mt-2 flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                      Page access
+                    </button>
                     <p className="mt-3 font-bold text-slate-700 dark:text-slate-200">Recent follow-ups</p>
                     {s.recentFollowUps.length === 0 ? (
                       <p className="mt-1 text-slate-500">Nothing logged yet.</p>

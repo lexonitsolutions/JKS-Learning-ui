@@ -37,6 +37,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { getStoredCourses, type FullCourse } from "@/lib/data/courses-store";
 import { fetchInstructors, useMockSession, type StoredInstructor } from "@/lib/auth/use-mock-auth";
 import { getStoredLeads } from "@/lib/data/leads-store";
+import { useAccess } from "@/lib/access/use-access";
 import {
   fetchAdminStudents,
   fetchLeaderboardData,
@@ -264,7 +265,8 @@ export function GlobalSearchModal({
   }, [isOpen]);
 
   // Build searchable items based on workspace mode
-  const allItems = useMemo<SearchResultItem[]>(() => {
+  const { isAdmin: adminAccount, allows } = useAccess();
+  const everyItem = useMemo<SearchResultItem[]>(() => {
     const items: SearchResultItem[] = [];
 
     // Helper to build deduplicated students from database, leaderboard & fallback roster
@@ -1159,6 +1161,14 @@ export function GlobalSearchModal({
 
     return items;
   }, [effectiveMode, courses, tutors, students, leaderboardUsers, pathname]);
+
+  const allItems = useMemo(
+    () =>
+      adminAccount || effectiveMode === "public"
+        ? everyItem
+        : everyItem.filter((item) => allows(item.href.split(/[?#]/)[0])),
+    [everyItem, adminAccount, effectiveMode, allows],
+  );
 
   const matchesQuery = useCallback((item: SearchResultItem, q: string) => {
     const words = q.split(/\s+/).filter(Boolean);

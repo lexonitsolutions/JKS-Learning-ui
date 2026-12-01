@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { AccessDescription } from "@/lib/access/paths";
 import type { MockRole } from "./mock-users";
 import { SESSION_COOKIE_NAME, encodeSession, decodeSession, type MockSession } from "./session";
 import { apiFetch, setStoredAccessToken, setStoredRefreshToken } from "@/lib/api/base-url";
@@ -257,7 +258,7 @@ function writeSession(session: MockSession) {
  * row behind the httpOnly JWT, so that is what authorization checks use.
  */
 export async function fetchSessionUser(): Promise<
-  { id: string; email: string; name: string; role: MockRole; status?: string } | null
+  { id: string; email: string; name: string; role: MockRole; status?: string; access?: AccessDescription } | null
 > {
   try {
     const res = await apiFetch("/auth/me", { headers: { "Content-Type": "application/json" } });
@@ -265,7 +266,7 @@ export async function fetchSessionUser(): Promise<
     const data = await res.json();
     const u = data?.user;
     if (!u?.email) return null;
-    return { id: String(u.id ?? ""), email: u.email, name: u.name, role: roleFromApi(u.role), status: u.status || "ACTIVE" };
+    return { id: String(u.id ?? ""), email: u.email, name: u.name, role: roleFromApi(u.role), status: u.status || "ACTIVE", access: u.access };
   } catch {
     return null;
   }
@@ -376,13 +377,14 @@ export async function registerWithApi(
 
 export async function sendRegistrationOtpWithApi(
   email: string,
-  name?: string
+  name?: string,
+  phone?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await apiFetch("/auth/send-registration-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), name: name?.trim() }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), name: name?.trim(), phone: phone?.trim() }),
     });
     if (res.ok) {
       return { ok: true };

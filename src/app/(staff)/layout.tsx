@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldAlert, LogOut } from "lucide-react";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
+import { AccessGate } from "@/components/access/access-gate";
 import { AmbientPageBackground } from "@/components/ui/ambient-page-background";
 import { fetchSessionUser, logoutMockSession, useMockSession } from "@/lib/auth/use-mock-auth";
 
@@ -69,7 +70,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     <div className="relative flex min-h-screen font-sans font-apple text-slate-800 antialiased selection:bg-[#2563EB]/15 selection:text-[#2563EB] dark:text-slate-100">
       <AmbientPageBackground />
       <DashboardSidebar role="staff" />
-      <main className="relative flex min-w-0 flex-1 flex-col">{authorized === null ? null : children}</main>
+      <main className="relative flex min-w-0 flex-1 flex-col">{authorized === null ? null : <AccessGate>{children}</AccessGate>}</main>
     </div>
   );
 }

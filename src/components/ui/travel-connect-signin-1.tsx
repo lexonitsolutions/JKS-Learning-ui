@@ -889,7 +889,7 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
     setFormError(null);
 
     // Send 6-digit verification code directly to student's email via backend (Brevo)
-    const result = await sendRegistrationOtpWithApi(values.email, values.name);
+    const result = await sendRegistrationOtpWithApi(values.email, values.name, values.phone);
     if (!result.ok) {
       setFormError(result.error || "Failed to send verification code. Please try again.");
       return;
@@ -1022,7 +1022,7 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
         }
       }
 
-      const result = await sendRegistrationOtpWithApi(registeredEmail, pendingValues?.name);
+      const result = await sendRegistrationOtpWithApi(registeredEmail, pendingValues?.name, pendingValues?.phone);
       if (result.ok) {
         setResendCooldown(30);
         setOtpSuccessMsg("A fresh 6-digit code has been sent to your inbox!");

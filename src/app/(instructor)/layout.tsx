@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
+import { AccessGate } from "@/components/access/access-gate";
 import { AmbientPageBackground } from "@/components/ui/ambient-page-background";
 import { useMockSession, fetchSessionUser, logoutMockSession } from "@/lib/auth/use-mock-auth";
 import { ShieldAlert, LogOut } from "lucide-react";
@@ -91,7 +92,9 @@ export default function InstructorLayout({ children }: { children: React.ReactNo
     <div className="relative flex min-h-screen font-sans font-apple text-slate-800 dark:text-slate-100 antialiased selection:bg-[#2563EB]/15 selection:text-[#2563EB]">
       <AmbientPageBackground />
       <DashboardSidebar role="instructor" />
-      <main className="relative flex flex-1 flex-col min-w-0">{children}</main>
+      <main className="relative flex flex-1 flex-col min-w-0">
+        <AccessGate>{children}</AccessGate>
+      </main>
     </div>
   );
 }
