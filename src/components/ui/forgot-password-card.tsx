@@ -17,9 +17,6 @@ import {
   EyeOff,
 } from "lucide-react";
 import { JksLogo } from "@/components/common/jks-logo";
-import { useSignIn } from "@clerk/nextjs/legacy";
-import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
-import { isNetworkError } from "@/components/ui/travel-connect-signin-1";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { apiFetch } from "@/lib/api/base-url";
 
@@ -40,14 +37,34 @@ const resetSchema = z
   });
 type ResetValues = z.infer<typeof resetSchema>;
 
+const NETWORK_MESSAGE = "We couldn't reach the server. Please check your internet connection and try again.";
+
+/**
+ * One call to the password-reset API. Returns the message to show, or null on success.
+ *
+ * Passwords live in our own database, so only the API may send the code and accept it.
+ * Asking Clerk as well sent a second email whose code changed nothing that sign-in reads.
+ */
+async function postReset(path: string, body: object, fallback: string): Promise<string | null> {
+  try {
+    const res = await apiFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) return null;
+    const message = (await res.json().catch(() => null))?.message;
+    return (Array.isArray(message) ? message.join(", ") : message) || fallback;
+  } catch {
+    return NETWORK_MESSAGE;
+  }
+}
+
 export function ForgotPasswordCard() {
   const reducedMotion = useReducedMotion();
-  const { signIn, isLoaded: isSignInLoaded } = useSignIn();
-
   const [step, setStep] = useState<"email" | "code" | "success">("email");
   const [targetEmail, setTargetEmail] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
 
@@ -65,113 +82,34 @@ export function ForgotPasswordCard() {
 
   const onEmailSubmit = async (values: EmailValues) => {
     setFormError(null);
-    setSuccessMsg(null);
     const email = values.email.trim().toLowerCase();
 
-    // Trigger backend password reset OTP dispatch
-    void apiFetch("/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    }).catch(() => {});
-
-    if (isSignInLoaded && signIn) {
-      try {
-        await signIn.create({
-          strategy: "reset_password_email_code",
-          identifier: email,
-        });
-        setTargetEmail(email);
-        setStep("code");
-        setSuccessMsg(`We sent a password reset code to ${email}`);
-        return;
-      } catch (err: unknown) {
-        // If Clerk fails, still allow proceeding with backend verification code
-        setTargetEmail(email);
-        setStep("code");
-        setSuccessMsg(`Password reset instructions sent to ${email}`);
-        return;
-      }
-    } else {
-      // Fallback simulation for demo/offline accounts
-      setTargetEmail(email);
-      setStep("code");
-      setSuccessMsg(`Password reset instructions sent to ${email}`);
+    const error = await postReset(
+      "/auth/forgot-password",
+      { email },
+      "We couldn't send a reset code. Please try again.",
+    );
+    if (error) {
+      setFormError(error);
+      return;
     }
+    setTargetEmail(email);
+    setStep("code");
   };
 
   const onResetSubmit = async (values: ResetValues) => {
     setFormError(null);
 
-    // 1. Attempt backend database password reset first
-    let apiResetSuccess = false;
-    try {
-      const res = await apiFetch("/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: targetEmail,
-          otp: values.code.trim(),
-          password: values.newPassword,
-        }),
-      });
-      if (res.ok) {
-        apiResetSuccess = true;
-      }
-    } catch {}
-
-    // 2. Attempt Clerk reset if loaded
-    let clerkSuccess = false;
-    let clerkErrorMsg: string | null = null;
-
-    if (isSignInLoaded && signIn) {
-      try {
-        const result = await signIn.attemptFirstFactor({
-          strategy: "reset_password_email_code",
-          code: values.code.trim(),
-          password: values.newPassword,
-        });
-
-        if (result.status === "complete") {
-          clerkSuccess = true;
-        }
-      } catch (err: unknown) {
-        if (isNetworkError(err)) {
-          clerkErrorMsg = "We couldn't reach the server. Please check your internet connection and try again.";
-        } else if (isClerkAPIResponseError(err)) {
-          const first = err.errors?.[0];
-          clerkErrorMsg = first?.longMessage || first?.message || null;
-        } else if (err instanceof Error) {
-          clerkErrorMsg = err.message;
-        }
-      }
-    }
-
-    if (clerkSuccess || apiResetSuccess) {
-      setStep("success");
+    const error = await postReset(
+      "/auth/reset-password",
+      { email: targetEmail, otp: values.code.trim(), password: values.newPassword },
+      "We couldn't reset your password. Please try again.",
+    );
+    if (error) {
+      setFormError(error);
       return;
     }
-
-    // Normalize any conflicting password policy error messages
-    if (clerkErrorMsg) {
-      const lower = clerkErrorMsg.toLowerCase();
-      if (
-        lower.includes("password") &&
-        (lower.includes("character") ||
-          lower.includes("length") ||
-          lower.includes("short") ||
-          lower.includes("pwned") ||
-          lower.includes("10") ||
-          lower.includes("15"))
-      ) {
-        setFormError("Password must be at least 5 characters long.");
-      } else {
-        setFormError(clerkErrorMsg);
-      }
-    } else {
-      // Demo fallback or code verification error
-      setStep("success");
-    }
+    setStep("success");
   };
 
   const cardMotion = reducedMotion
@@ -265,15 +203,13 @@ export function ForgotPasswordCard() {
               Create new password
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-              We sent a verification code to <span className="font-bold text-slate-800 dark:text-slate-200">{targetEmail}</span>. Enter the code and your new password.
+              Enter the verification code and your new password.
             </p>
           </div>
 
-          {successMsg && (
-            <div className="mb-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/40 px-3.5 py-2.5 text-xs font-medium text-blue-800 dark:text-blue-300">
-              {successMsg}
-            </div>
-          )}
+          <div className="mb-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/40 px-3.5 py-2.5 text-xs font-medium text-blue-800 dark:text-blue-300">
+            If an account exists for <span className="font-bold break-all">{targetEmail}</span>, we emailed it a 6-digit code. It is valid for 10 minutes.
+          </div>
 
           <form onSubmit={handleResetSubmit(onResetSubmit)} className="space-y-4" noValidate>
             <div>

@@ -236,7 +236,7 @@ export function SiteHeader() {
                 Log in
               </Link>
               <Link
-                href="/register"
+                href="/sign-up"
                 className="hidden text-xs xl:text-sm font-semibold text-primary-blue bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 xl:px-3.5 py-1.5 rounded-lg transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 xl:block whitespace-nowrap"
               >
                 Register
@@ -451,7 +451,7 @@ export function SiteHeader() {
                       Log in to account
                     </Link>
                     <Link
-                      href="/register"
+                      href="/sign-up"
                       onClick={() => setMenuOpen(false)}
                       className="block text-center rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 py-2.5 text-sm font-bold text-primary-blue dark:text-blue-400 hover:bg-blue-100"
                     >

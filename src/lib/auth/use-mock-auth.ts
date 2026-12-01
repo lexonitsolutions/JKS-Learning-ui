@@ -377,13 +377,14 @@ export async function registerWithApi(
 
 export async function sendRegistrationOtpWithApi(
   email: string,
-  name?: string
+  name?: string,
+  phone?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await apiFetch("/auth/send-registration-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), name: name?.trim() }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), name: name?.trim(), phone: phone?.trim() }),
     });
     if (res.ok) {
       return { ok: true };
