@@ -16,6 +16,9 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createInstructor, type StoredInstructor } from "@/lib/auth/use-mock-auth";
+import { NO_CHANGES } from "@/components/access/page-picker";
+import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
+import type { PageAccess } from "@/lib/api/access-api";
 
 interface AddInstructorModalProps {
   isOpen: boolean;
@@ -31,6 +34,7 @@ export function AddInstructorModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [access, setAccess] = useState<PageAccess>(NO_CHANGES);
   const [role, setRole] = useState("Lead Trainer, Java Full Stack");
   const [track, setTrack] = useState("Full Stack");
   const [customTrack, setCustomTrack] = useState("");
@@ -93,6 +97,7 @@ export function AddInstructorModal({
       return;
     }
 
+    setError(await applyNewAccountAccess(res.instructor.id, access));
     setIsSuccess(true);
     onSave(res.instructor);
     setCreatedCredentials({
@@ -154,6 +159,12 @@ export function AddInstructorModal({
                     <strong className="text-slate-800 dark:text-white">{createdCredentials.email}</strong>.
                   </p>
                 </div>
+
+                {error && (
+                  <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    {error}
+                  </p>
+                )}
 
                 {/* Credentials Box */}
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-elevated p-4 space-y-3">
@@ -322,6 +333,8 @@ export function AddInstructorModal({
                   <Mail className="h-3.5 w-3.5 shrink-0" />
                   <span>An automated welcome email with login email, initial password, and role will be sent automatically.</span>
                 </p>
+
+                <NewAccountAccess role="INSTRUCTOR" value={access} onChange={setAccess} />
 
                 {error && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[11px] font-semibold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">

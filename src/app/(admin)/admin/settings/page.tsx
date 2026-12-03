@@ -22,6 +22,7 @@ import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { TiltCard } from "@/components/interactions/tilt-card";
 import { Reveal } from "@/lib/motion/reveal";
 import { SuperAdminsPanel } from "@/components/admin/super-admins-panel";
+import { WorkspaceAccessPanel } from "@/components/access/workspace-access-panel";
 import { AdminHeroBannersPanel } from "@/components/admin/admin-hero-banners-panel";
 import { useRouter } from "next/navigation";
 import { fetchMyApiRole } from "@/lib/data/super-admins-api";
@@ -115,7 +116,8 @@ type SettingCategoryKey =
   | "payments"
   | "certificates"
   | "notifications"
-  | "superAdmins";
+  | "superAdmins"
+  | "access";
 
 interface SettingCategoryMeta {
   id: SettingCategoryKey;
@@ -127,6 +129,14 @@ interface SettingCategoryMeta {
 }
 
 const SETTING_CATEGORIES: SettingCategoryMeta[] = [
+  {
+    id: "access",
+    title: "Workspaces & Page Access",
+    description: "Open any workspace, and choose which pages each staff member, head, tutor or student has.",
+    icon: Lock,
+    iconBg: "bg-indigo-50 dark:bg-indigo-500/15",
+    iconColor: "text-indigo-600 dark:text-indigo-300",
+  },
   {
     id: "general",
     title: "General & Branding",
@@ -277,6 +287,8 @@ export default function AdminSettingsPage() {
           isSuperAdmin ? (
             <SuperAdminsPanel onBack={() => setSelectedCategory(null)} />
           ) : null
+        ) : selectedCategory === "access" ? (
+          <WorkspaceAccessPanel onBack={() => setSelectedCategory(null)} />
         ) : selectedCategory === "heroBanners" ? (
           <AdminHeroBannersPanel onBack={() => setSelectedCategory(null)} />
         ) : !selectedCategory ? (

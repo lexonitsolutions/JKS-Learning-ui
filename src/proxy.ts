@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, decodeSession } from "@/lib/auth/session";
+import { ACCESS_COOKIE, VIEW_COOKIE, readAccessCookie, within } from "@/lib/access/paths";
 
 const PROTECTED_STUDENT_PREFIX = "/dashboard";
 const PROTECTED_INSTRUCTOR_PREFIX = "/instructor";
@@ -11,7 +12,6 @@ const PROTECTED_STAFF_PREFIX = "/staff";
 // Admin pages that staff share. The API still checks every request.
 const STAFF_ADMIN_PATHS = ["/admin/events", "/admin/blog", "/admin/jobs", "/admin/success-stories", "/admin/syllabus", "/admin/courses"];
 const STAFF_BLOCKED_PATHS = ["/admin/blog/permissions"];
-const within = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 const isStaffAdminPath = (pathname: string) =>
   STAFF_ADMIN_PATHS.some((p) => within(pathname, p)) && !STAFF_BLOCKED_PATHS.some((p) => within(pathname, p));
 
@@ -60,7 +60,10 @@ export default function proxy(request: NextRequest) {
       const home =
         session.role === "instructor" ? "/instructor" : session.role === "head" ? "/head" : session.role === "staff" ? "/staff" : "/dashboard";
 
-      if (isAdminRoute && !isAdmin && !(session.role === "staff" && isStaffAdminPath(pathname))) {
+      // Pages an administrator has given this person. Routing only: the API decides.
+      const given = readAccessCookie(request.cookies.get(ACCESS_COOKIE)?.value);
+      const mayOpen = given.some((p) => within(pathname, p)) && !STAFF_BLOCKED_PATHS.some((p) => within(pathname, p));
+      if (isAdminRoute && !isAdmin && !mayOpen && !(session.role === "staff" && isStaffAdminPath(pathname))) {
         return NextResponse.redirect(new URL(home, request.url));
       }
 
@@ -86,7 +89,8 @@ export default function proxy(request: NextRequest) {
       // Allow admins and instructors to preview course learning UI
       const isLearningPlayer = pathname.startsWith("/dashboard/my-courses");
 
-      if (isStudentRoute && !isLearningPlayer && isAdmin) {
+      const viewingAsStudent = request.cookies.get(VIEW_COOKIE)?.value === "student";
+      if (isStudentRoute && !isLearningPlayer && isAdmin && !viewingAsStudent) {
         return NextResponse.redirect(new URL("/admin", request.url));
       }
 

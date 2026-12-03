@@ -41,6 +41,7 @@ import {
 } from "@/lib/data/enrollments-api";
 import { CourseThumbnail } from "@/components/common/course-thumbnail";
 import { useMockSession } from "@/lib/auth/use-mock-auth";
+import { useWorkspaceView } from "@/lib/access/use-access";
 import { useUser } from "@clerk/nextjs";
 
 import { useHeroBanners } from "@/lib/data/hero-banners-store";
@@ -165,13 +166,17 @@ export default function StudentDashboardPage() {
   const safeSlideIndex = activeBanners.length > 0 ? currentSlide % activeBanners.length : 0;
   const activeOffer = activeBanners[safeSlideIndex] || activeBanners[0];
 
+  // An administrator is sent to their own workspace unless they chose to look at
+  // this one from Settings.
+  const workspaceView = useWorkspaceView();
+  const leaving = isAdmin && workspaceView !== "student";
   useEffect(() => {
-    if (isAdmin) {
+    if (leaving && !document.cookie.includes("jks_view=student")) {
       window.location.replace("/admin");
     }
-  }, [isAdmin]);
+  }, [leaving]);
 
-  if (isAdmin) {
+  if (leaving) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0B1020]">
         <div className="flex flex-col items-center gap-3">

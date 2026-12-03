@@ -15,6 +15,9 @@ import {
   type HeadSummary,
   type InstructorWithHead,
 } from "@/lib/api/org-api";
+import { NO_CHANGES } from "@/components/access/page-picker";
+import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
+import type { PageAccess } from "@/lib/api/access-api";
 
 const INPUT =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-input-bg dark:text-white";
@@ -260,6 +263,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [err, setErr] = useState<string | null>(null);
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [access, setAccess] = useState<PageAccess>(NO_CHANGES);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -268,6 +272,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
     try {
       const res = await createHead({ name: name.trim(), email: email.trim(), password, phone: phone.trim() || undefined });
       setCreated({ email: res.email, password: res.initialPassword });
+      setErr(await applyNewAccountAccess(res.id, access));
       await onCreated();
     } catch (e2) {
       setErr(errMsg(e2));
@@ -331,6 +336,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
               </button>
             </div>
           </label>
+          <NewAccountAccess role="HEAD" value={access} onChange={setAccess} />
           {err && <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-surface-hover">Cancel</button>
