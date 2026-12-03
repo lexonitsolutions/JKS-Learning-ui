@@ -102,7 +102,7 @@ export default function StaffBillsPage() {
       }
     >
       <input className={`${INPUT} sm:w-80`} aria-label="Search" placeholder="Search name, number, phone, course" value={search} onChange={(e) => setSearch(e.target.value)} />
-      {sent ? <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Sent for admin approval.</p> : null}
+      {sent ? <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Sent to the course head for approval.</p> : null}
       <Status loading={loading && !data} error={error} empty={!!data && data.length === 0 && "No bills found."} />
       <ul className="space-y-3">
         {(data ?? []).map((b) => (

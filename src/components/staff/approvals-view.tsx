@@ -93,7 +93,7 @@ export function ApprovalsView({ viewer }: { viewer: "staff" | "admin" | "head" }
   return (
     <Page
       title="Fee approvals"
-      subtitle="Staff request → admin approval → course head approval → applied."
+      subtitle="Staff request → course head approval → admin approval → applied."
       actions={
         <select className={INPUT} aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as "OPEN" | "ALL")}>
           <option value="OPEN">Open requests</option>

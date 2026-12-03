@@ -137,7 +137,7 @@ export default function StaffCandidatesPage() {
         <FeeRequestModal
           target={{ type: "FEE_CHANGE", id: feeFor.enrollmentId, title: `${feeFor.studentName} · ${feeFor.courseTitle}`, currentCents: feeFor.agreedFeeCents }}
           onClose={() => setFeeFor(null)}
-          onSent={() => setMessage({ text: "Sent for admin approval." })}
+          onSent={() => setMessage({ text: "Sent to the course head for approval." })}
         />
       ) : null}
     </Page>
