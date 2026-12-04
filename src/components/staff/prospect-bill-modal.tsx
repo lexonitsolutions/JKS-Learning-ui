@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createProspectBill, listBillableCourses } from "@/lib/api/staff-ops-api";
 import { BTN, Field, INPUT, MUTED, Modal, Status, errorText, inrCents, useLoad } from "./ui";
+import { EmailInput } from "@/components/common/email-input";
 
 const EMPTY = { name: "", email: "", phone: "", courseId: "", address: "" };
 
@@ -29,7 +30,11 @@ export function ProspectBillModal({ onClose, onSaved }: { onClose: () => void; o
 
   const text = (key: "name" | "email" | "phone" | "address", name: string, type = "text", required = true) => (
     <Field name={name}>
-      <input className={INPUT} type={type} required={required} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      {type === "email" ? (
+        <EmailInput className={INPUT} required={required} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      ) : (
+        <input className={INPUT} type={type} required={required} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      )}
     </Field>
   );
 

@@ -9,6 +9,7 @@ import {
   setSuperAdminActive,
   type SuperAdminAccount,
 } from "@/lib/data/super-admins-api";
+import { EmailInput } from "@/components/common/email-input";
 
 const input =
   "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700/80 dark:bg-input-bg dark:text-white dark:focus:border-blue-500";
@@ -198,7 +199,7 @@ export function SuperAdminsPanel({ onBack }: { onBack: () => void }) {
               <label htmlFor="sa-email" className={label}>
                 Email
               </label>
-              <input id="sa-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={160} autoComplete="off" className={input} />
+              <EmailInput id="sa-email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={160} autoComplete="off" className={input} />
             </div>
           </div>
           <div>

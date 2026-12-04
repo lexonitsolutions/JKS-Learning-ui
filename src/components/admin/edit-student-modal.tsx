@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, UserCheck, ShieldAlert, PauseCircle, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { updateAdminStudent, type AdminStudentRecord } from "@/lib/data/students-api";
+import { EmailInput } from "@/components/common/email-input";
 
 interface EditStudentModalProps {
   isOpen: boolean;
@@ -126,8 +127,7 @@ export function EditStudentModal({ isOpen, student, onClose, onSaved }: EditStud
             <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">
               Email Address
             </label>
-            <input
-              type="email"
+            <EmailInput
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
