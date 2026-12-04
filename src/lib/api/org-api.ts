@@ -101,6 +101,8 @@ export const createHead = (d: { name: string; email: string; password: string; p
   request<Person & { initialPassword: string }>("/admin/heads", body("POST", d));
 export const updateHead = (id: string, d: { name?: string; phone?: string; status?: "ACTIVE" | "BLOCKED" }) =>
   request<Person>(`/admin/heads/${id}`, body("PATCH", d));
+export const resetHeadPassword = (id: string, password: string) =>
+  request<{ reset: boolean }>(`/admin/heads/${id}/password`, body("PATCH", { password }));
 export const deleteHead = (id: string) => request<{ deleted: boolean }>(`/admin/heads/${id}`, { method: "DELETE" });
 export const getHeadOverview = (id: string) => request<HeadOverview>(`/admin/heads/${id}`);
 export const setHeadInstructors = (id: string, instructorIds: string[]) =>
