@@ -9,6 +9,7 @@ import { GooglePhoneModal } from "@/components/common/google-phone-modal";
 import { apiUrl } from "@/lib/api/base-url";
 import { jksAnalytics } from "@/lib/analytics/jks-analytics";
 import { consumePostLoginTarget } from "@/lib/auth/post-login";
+import { clerkRole, readSessionCookie } from "@/lib/auth/clerk-session";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -72,22 +73,7 @@ export default function AuthRedirectPage() {
         : fullName.slice(0, 2).toUpperCase();
 
     const isSuperAdmin = email === "lexonitservices@gmail.com";
-    const isAdmin =
-      isSuperAdmin ||
-      backendUser?.role === "SUPER_ADMIN" ||
-      backendUser?.role === "ADMIN";
-    const isInstructor = backendUser?.role === "INSTRUCTOR";
-    const isHead = backendUser?.role === "HEAD";
-    const isStaff = backendUser?.role === "STAFF";
-    const role: "student" | "instructor" | "admin" | "head" | "staff" = isAdmin
-      ? "admin"
-      : isInstructor
-      ? "instructor"
-      : isHead
-      ? "head"
-      : isStaff
-      ? "staff"
-      : "student";
+    const role = clerkRole(email, readSessionCookie(), backendUser?.role);
 
     const userSession: MockSession = {
       email,
@@ -122,7 +108,7 @@ export default function AuthRedirectPage() {
     } catch {}
 
     window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
-    return { email, role, target: isAdmin ? "/admin" : isInstructor ? "/instructor" : isHead ? "/head" : isStaff ? "/staff" : "/dashboard" };
+    return { email, role, target: role === "student" ? "/dashboard" : `/${role}` };
   }, []);
 
   /**

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth, useUser, useClerk } from "@clerk/nextjs";
 import { SESSION_COOKIE_NAME, encodeSession, type MockSession } from "@/lib/auth/session";
-import { MOCK_USERS } from "@/lib/auth/mock-users";
+import { clerkRole, readSessionCookie } from "@/lib/auth/clerk-session";
 import { logoutMockSession } from "@/lib/auth/use-mock-auth";
 import { apiUrl } from "@/lib/api/base-url";
 
@@ -46,21 +46,17 @@ export function ClerkSessionSync() {
           ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
           : fullName.slice(0, 2).toUpperCase();
 
-      // Check if user is the Super Admin or exists in mock registry
       const isSuperAdminEmail = email === "lexonitservices@gmail.com";
-      const matchedMock = MOCK_USERS.find(
-        (u) => u.email.toLowerCase() === email
-      );
-
-      const role: "student" | "instructor" | "admin" | "head" | "staff" = isSuperAdminEmail
-        ? "admin"
-        : matchedMock?.role || "student";
+      const previous = readSessionCookie();
+      // Kept until the API answers below.
+      const role = clerkRole(email, previous);
 
       const session: MockSession = {
         email,
         name: isSuperAdminEmail ? "Lexon Administrator" : fullName,
         initials: isSuperAdminEmail ? "LX" : initials,
         role,
+        status: previous?.email.toLowerCase() === email ? previous.status : undefined,
       };
 
       // Set session cookie
@@ -143,12 +139,10 @@ export function ClerkSessionSync() {
                 return;
               }
 
-              const isAdmin =
-                backendUser.role === "SUPER_ADMIN" || backendUser.role === "ADMIN";
               const updatedSession: MockSession = {
                 ...session,
                 name: backendUser.name || session.name,
-                role: isAdmin ? "admin" : session.role,
+                role: clerkRole(email, session, backendUser.role),
                 status: backendUser.status || "ACTIVE",
               };
               document.cookie = `${SESSION_COOKIE_NAME}=${encodeSession(updatedSession)}; path=/; max-age=${SESSION_MAX_AGE_SECONDS}; SameSite=Lax`;

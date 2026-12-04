@@ -19,6 +19,7 @@ import { createInstructor, type StoredInstructor } from "@/lib/auth/use-mock-aut
 import { NO_CHANGES } from "@/components/access/page-picker";
 import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
 import type { PageAccess } from "@/lib/api/access-api";
+import { EmailInput } from "@/components/common/email-input";
 
 interface AddInstructorModalProps {
   isOpen: boolean;
@@ -279,8 +280,7 @@ export function AddInstructorModal({
                       Email Address * (Real Working Email)
                     </label>
                     <div className="relative mt-1.5">
-                      <input
-                        type="email"
+                      <EmailInput
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
