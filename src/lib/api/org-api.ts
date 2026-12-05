@@ -98,7 +98,7 @@ const body = (method: string, data: unknown): RequestInit => ({ method, body: JS
 /* Heads */
 export const listHeads = () => request<HeadSummary[]>("/admin/heads");
 export const createHead = (d: { name: string; email: string; password: string; phone?: string }) =>
-  request<Person & { initialPassword: string }>("/admin/heads", body("POST", d));
+  request<Person & { initialPassword: string; emailSent: boolean }>("/admin/heads", body("POST", d));
 export const updateHead = (id: string, d: { name?: string; phone?: string; status?: "ACTIVE" | "BLOCKED" }) =>
   request<Person>(`/admin/heads/${id}`, body("PATCH", d));
 export const resetHeadPassword = (id: string, password: string) =>
