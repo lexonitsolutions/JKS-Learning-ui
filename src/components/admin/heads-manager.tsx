@@ -352,7 +352,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [password, setPassword] = useState(() => randomPassword());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ email: string; password: string; emailSent: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [access, setAccess] = useState<PageAccess>(NO_CHANGES);
 
@@ -362,7 +362,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
     setErr(null);
     try {
       const res = await createHead({ name: name.trim(), email: email.trim(), password, phone: phone.trim() || undefined });
-      setCreated({ email: res.email, password: res.initialPassword });
+      setCreated({ email: res.email, password: res.initialPassword, emailSent: res.emailSent });
       setErr(await applyNewAccountAccess(res.id, access));
       await onCreated();
     } catch (e2) {
@@ -377,7 +377,10 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
       {created ? (
         <div className="space-y-3 text-xs">
           <p className="text-slate-600 dark:text-slate-300">
-            Share these sign-in details with the head. The password is shown only now and is stored hashed.
+            {created.emailSent
+              ? "These sign-in details were emailed to the head."
+              : "The email could not be sent, so share these sign-in details with the head yourself."}{" "}
+            The password is shown only now and is stored hashed.
           </p>
           <div className="rounded-xl border border-slate-200 p-3 font-mono dark:border-slate-700">
             <div>{created.email}</div>

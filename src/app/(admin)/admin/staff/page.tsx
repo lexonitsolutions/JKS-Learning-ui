@@ -135,12 +135,16 @@ export default function AdminStaffPage() {
         const fallback = res.status === 403 ? "Only the super admin can create staff accounts." : "Could not create the account.";
         throw new Error(await errorMessage(res, fallback));
       }
-      const created = (await res.json()) as { id: string };
+      const created = (await res.json()) as { id: string; email: string; emailSent?: boolean };
       const accessProblem = await applyNewAccountAccess(created.id, newAccess);
       setForm({ name: "", email: "", phone: "", password: "" });
       setNewAccess(NO_CHANGES);
       setShowForm(false);
-      if (accessProblem) setNotice(null);
+      setNotice(
+        created.emailSent
+          ? `Account created. The sign-in details were emailed to ${created.email}.`
+          : `Account created, but the email to ${created.email} could not be sent. Share the sign-in details yourself.`,
+      );
       await load();
       if (accessProblem) setError(accessProblem);
     } catch (err) {

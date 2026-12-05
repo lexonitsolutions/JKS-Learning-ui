@@ -50,6 +50,7 @@ export function AddInstructorModal({
     name: string;
     email: string;
     password: string;
+    emailSent: boolean;
   } | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -106,6 +107,7 @@ export function AddInstructorModal({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password: password.trim(),
+      emailSent: res.emailSent === true,
     });
   };
 
@@ -153,10 +155,12 @@ export function AddInstructorModal({
                     <CheckCircle2 className="h-6 w-6 stroke-[2.5]" />
                   </div>
                   <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                    Tutor Added &amp; Welcome Email Dispatched!
+                    {createdCredentials.emailSent ? "Tutor Added & Welcome Email Sent!" : "Tutor Added"}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                    An official welcome email with login email and initial password has been sent to{" "}
+                    {createdCredentials.emailSent
+                      ? "The login email and password were emailed to"
+                      : "The email could not be sent. Share the details below with"}{" "}
                     <strong className="text-slate-800 dark:text-white">{createdCredentials.email}</strong>.
                   </p>
                 </div>
