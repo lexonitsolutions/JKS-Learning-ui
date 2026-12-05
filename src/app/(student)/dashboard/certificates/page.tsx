@@ -20,6 +20,8 @@ interface EarnedCertificate {
   status: string;
   verificationId?: string;
   studentName?: string;
+  signatoryName?: string | null;
+  signatoryRole?: string | null;
 }
 
 export default function StudentCertificatesPage() {
@@ -102,6 +104,11 @@ export default function StudentCertificatesPage() {
           } catch {}
         }
       }
+      if (completedCourses.length > 0) {
+        const latest = await apiFetch("/certificates/me", { credentials: "include", cache: "no-store" }).catch(() => null);
+        const list = latest?.ok ? await latest.json() : null;
+        if (Array.isArray(list) && list.length > 0) setDbCertificates(list);
+      }
     } catch {
       setEnrollments([]);
       setDbCertificates([]);
@@ -137,28 +144,13 @@ export default function StudentCertificatesPage() {
       status: "Verified",
       verificationId: c.verificationId,
       studentName: c.studentName || studentName,
+      signatoryName: c.signatoryName,
+      signatoryRole: c.signatoryRole,
     });
   });
 
-  // Add any completed courses that might not yet be in dbCertificates state
-  enrollments
-    .filter((e) => e.isCompleted)
-    .forEach((e) => {
-      const key = e.slug || e.title;
-      if (!handledKeys.has(key)) {
-        handledKeys.add(key);
-        earnedCertificates.push({
-          id: `JKS-CERT-${e.courseId ? e.courseId.slice(-8).toUpperCase() : "VERIFIED"}`,
-          course: e.title,
-          courseSlug: e.slug,
-          issuedOn: e.lastAccessedAt ? e.lastAccessedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-          grade: "Mastery (100%)",
-          status: "Verified",
-        });
-      }
-    });
-
-  const inProgressCourses = enrollments.filter((e) => !e.isCompleted);
+  // A finished course stays here until its certificate has actually been issued.
+  const inProgressCourses = enrollments.filter((e) => !e.isCompleted || !handledKeys.has(e.slug || e.title));
 
   const initials =
     session?.initials ||
@@ -471,6 +463,8 @@ export default function StudentCertificatesPage() {
                 courseTitle: selectedCert.course,
                 issuedDate: selectedCert.issuedOn,
                 grade: selectedCert.grade,
+                signatoryName: selectedCert.signatoryName,
+                signatoryRole: selectedCert.signatoryRole,
                 verificationUrl: `${typeof window !== "undefined" ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || "https://udemycourse.com")}/certificate/verify/${encodeURIComponent(selectedCert.verificationId || selectedCert.id)}`,
               }
             : null
