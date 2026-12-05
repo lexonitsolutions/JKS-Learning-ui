@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DuplicateLeadError, createLead, getMyLeads, logLeadContact, type DuplicateLead } from "@/lib/api/staff-work-api";
 import { useMockSession } from "@/lib/auth/use-mock-auth";
 import { BTN, BTN_GHOST, Field, INPUT, Modal, MUTED, errorText, label, useLoad } from "./ui";
+import { EmailInput } from "@/components/common/email-input";
 
 const SOURCES = ["WALK_IN", "PHONE_CALL", "WHATSAPP", "REFERRAL", "SOCIAL_MEDIA", "ENQUIRY", "COURSE_REGISTRATION", "EVENT", "WEBSITE", "MANUAL"];
 const NEW_LEAD = { name: "", phone: "", email: "", interestedCourse: "", source: "WALK_IN", followUpAt: "", note: "" };
@@ -47,7 +48,7 @@ function AddLead({ isStaff, onClose }: { isStaff: boolean; onClose: (added: bool
       <form onSubmit={save} className="space-y-3">
         <Field name="Name"><input className={INPUT} required minLength={2} value={form.name} onChange={set("name")} /></Field>
         <Field name="Phone"><input className={INPUT} required minLength={10} inputMode="tel" value={form.phone} onChange={set("phone")} /></Field>
-        <Field name="Email (optional)"><input className={INPUT} type="email" value={form.email} onChange={set("email")} /></Field>
+        <Field name="Email (optional)"><EmailInput className={INPUT} value={form.email} onChange={set("email")} /></Field>
         <Field name="Interested course"><input className={INPUT} required minLength={2} value={form.interestedCourse} onChange={set("interestedCourse")} /></Field>
         <Field name="Source">
           <select className={INPUT} value={form.source} onChange={set("source")}>

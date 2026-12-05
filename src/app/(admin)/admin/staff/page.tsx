@@ -7,6 +7,7 @@ import { PasswordInput } from "@/components/common/password-input";
 import { NO_CHANGES, PageAccessModal } from "@/components/access/page-picker";
 import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
 import type { PageAccess } from "@/lib/api/access-api";
+import { EmailInput } from "@/components/common/email-input";
 
 const CARD = "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
 const LABEL = "block min-w-0 space-y-1 text-[11px] font-bold text-slate-600 dark:text-slate-300";
@@ -134,12 +135,16 @@ export default function AdminStaffPage() {
         const fallback = res.status === 403 ? "Only the super admin can create staff accounts." : "Could not create the account.";
         throw new Error(await errorMessage(res, fallback));
       }
-      const created = (await res.json()) as { id: string };
+      const created = (await res.json()) as { id: string; email: string; emailSent?: boolean };
       const accessProblem = await applyNewAccountAccess(created.id, newAccess);
       setForm({ name: "", email: "", phone: "", password: "" });
       setNewAccess(NO_CHANGES);
       setShowForm(false);
-      if (accessProblem) setNotice(null);
+      setNotice(
+        created.emailSent
+          ? `Account created. The sign-in details were emailed to ${created.email}.`
+          : `Account created, but the email to ${created.email} could not be sent. Share the sign-in details yourself.`,
+      );
       await load();
       if (accessProblem) setError(accessProblem);
     } catch (err) {
@@ -175,7 +180,7 @@ export default function AdminStaffPage() {
           </label>
           <label className={LABEL}>
             Email
-            <input className={INPUT} required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <EmailInput className={INPUT} required placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
           <label className={LABEL}>
             Mobile number

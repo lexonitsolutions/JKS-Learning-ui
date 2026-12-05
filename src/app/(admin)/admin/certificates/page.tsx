@@ -21,11 +21,14 @@ import { Reveal } from "@/lib/motion/reveal";
 import { motion } from "framer-motion";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { CertificateModal, type CertificateData } from "@/components/common/certificate-modal";
+import { CertificateSignatoryCard } from "@/components/admin/certificate-signatory-card";
 import {
   fetchAdminCertificates,
   issueCertificateByAdmin,
   fetchPendingCompletions,
   approveCourseCompletion,
+  fetchCertificateSignatory,
+  type CertificateSignatory,
   type AdminCertificateItem,
   type PendingCompletionItem,
 } from "@/lib/data/certificates-api";
@@ -127,6 +130,14 @@ function AdminCertificatesContent() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [isIssuing, setIsIssuing] = useState<boolean>(false);
   const [issueError, setIssueError] = useState<string | null>(null);
+  const [signatory, setSignatory] = useState<CertificateSignatory | null>(null);
+  const [issueSignatory, setIssueSignatory] = useState<CertificateSignatory>({ name: "", role: "" });
+
+  const openIssueModal = () => {
+    setIssueError(null);
+    setIssueSignatory(signatory ?? { name: "", role: "" });
+    setIsIssueModalOpen(true);
+  };
 
   // A certificate can only be issued for a course the student has completed.
   // Nothing is pre-selected, and the course list is limited to that student's
@@ -145,12 +156,15 @@ function AdminCertificatesContent() {
 
   const loadAllData = useCallback(async () => {
     try {
-      const [certsData, pendingData, studentsData, coursesData] = await Promise.all([
+      const [certsData, pendingData, studentsData, coursesData, signatoryData] = await Promise.all([
         fetchAdminCertificates(),
         fetchPendingCompletions(),
         fetchAdminStudents(),
         fetchDbCourses(),
+        fetchCertificateSignatory(),
       ]);
+
+      setSignatory(signatoryData);
 
       setCertificates(certsData);
       setPendingCompletions(pendingData);
@@ -175,6 +189,11 @@ function AdminCertificatesContent() {
   };
 
   const handleApproveCompletion = async (enrollmentId: string, studentName: string, courseTitle: string) => {
+    if (!signatory) {
+      setActionMessage({ type: "error", text: "Save the certificate signatory first, then approve." });
+      document.getElementById("certificate-signatory")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setApprovingId(enrollmentId);
     setActionMessage(null);
     const res = await approveCourseCompletion(enrollmentId);
@@ -200,10 +219,16 @@ function AdminCertificatesContent() {
       return;
     }
 
+    const chosen = { name: issueSignatory.name.trim(), role: issueSignatory.role.trim() };
+    if (chosen.name.length < 2 || chosen.role.length < 2) {
+      setIssueError("Enter the signatory's name and designation.");
+      return;
+    }
+
     setIsIssuing(true);
     setIssueError(null);
 
-    const res = await issueCertificateByAdmin(selectedStudentId, selectedCourseId);
+    const res = await issueCertificateByAdmin(selectedStudentId, selectedCourseId, chosen);
     if (res.success) {
       setIsIssueModalOpen(false);
       await loadAllData();
@@ -217,6 +242,8 @@ function AdminCertificatesContent() {
           courseTitle: course.title,
           issuedDate: new Date().toISOString(),
           grade: "Mastery & Stage Completion (100%)",
+          signatoryName: chosen.name,
+          signatoryRole: chosen.role,
         });
       }
     } else {
@@ -250,10 +277,7 @@ function AdminCertificatesContent() {
 
             <button
               type="button"
-              onClick={() => {
-                setIssueError(null);
-                setIsIssueModalOpen(true);
-              }}
+              onClick={openIssueModal}
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary-fill px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary-blue/20 hover:bg-blue-600 cursor-pointer transition-colors"
             >
               <Plus className="h-4 w-4" />
@@ -261,6 +285,18 @@ function AdminCertificatesContent() {
             </button>
           </div>
         </div>
+
+        {!loading && (
+          <CertificateSignatoryCard
+            key={signatory ? `${signatory.name}|${signatory.role}` : "unset"}
+            signatory={signatory}
+            onSaved={(saved) => {
+              setSignatory(saved);
+              setActionMessage({ type: "success", text: `Certificates will be signed by ${saved.name}, ${saved.role}.` });
+              loadAllData();
+            }}
+          />
+        )}
 
         {/* Metric Cards with Real DB Counts */}
         <Reveal variant="stagger" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -617,10 +653,7 @@ function AdminCertificatesContent() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setIssueError(null);
-                  setIsIssueModalOpen(true);
-                }}
+                onClick={openIssueModal}
                 className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-primary-fill px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-primary-blue/25 hover:bg-blue-600 cursor-pointer"
               >
                 <Plus className="h-4 w-4" /> Issue First Certificate
@@ -708,6 +741,8 @@ function AdminCertificatesContent() {
                               courseTitle: c.courseTitle,
                               issuedDate: c.issuedAt || new Date().toISOString(),
                               grade: c.grade || "Mastery & Stage Completion (100%)",
+                              signatoryName: c.signatoryName,
+                              signatoryRole: c.signatoryRole,
                             })
                           }
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-[#2563EB] shadow-xs hover:bg-[#EFF6FF] dark:border-slate-700/80 dark:bg-surface-elevated dark:text-blue-400 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
@@ -814,6 +849,27 @@ function AdminCertificatesContent() {
                     This student has no completed course awaiting a certificate. Certificates can only be issued after the course is completed.
                   </p>
                 )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["name", "Signatory name", "Who signs this certificate"],
+                    ["role", "Designation", "e.g. Academic Director"],
+                  ] as const
+                ).map(([key, label, placeholder]) => (
+                  <label key={key} className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {label}
+                    <input
+                      value={issueSignatory[key]}
+                      onChange={(e) => setIssueSignatory((prev) => ({ ...prev, [key]: e.target.value }))}
+                      placeholder={placeholder}
+                      maxLength={80}
+                      required
+                      className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-elevated px-3 py-2.5 text-sm font-normal text-slate-900 dark:text-white focus:border-primary-blue focus:outline-none"
+                    />
+                  </label>
+                ))}
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

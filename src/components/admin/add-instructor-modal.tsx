@@ -19,6 +19,7 @@ import { createInstructor, type StoredInstructor } from "@/lib/auth/use-mock-aut
 import { NO_CHANGES } from "@/components/access/page-picker";
 import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
 import type { PageAccess } from "@/lib/api/access-api";
+import { EmailInput } from "@/components/common/email-input";
 
 interface AddInstructorModalProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export function AddInstructorModal({
     name: string;
     email: string;
     password: string;
+    emailSent: boolean;
   } | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -105,6 +107,7 @@ export function AddInstructorModal({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password: password.trim(),
+      emailSent: res.emailSent === true,
     });
   };
 
@@ -152,10 +155,12 @@ export function AddInstructorModal({
                     <CheckCircle2 className="h-6 w-6 stroke-[2.5]" />
                   </div>
                   <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                    Tutor Added &amp; Welcome Email Dispatched!
+                    {createdCredentials.emailSent ? "Tutor Added & Welcome Email Sent!" : "Tutor Added"}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                    An official welcome email with login email and initial password has been sent to{" "}
+                    {createdCredentials.emailSent
+                      ? "The login email and password were emailed to"
+                      : "The email could not be sent. Share the details below with"}{" "}
                     <strong className="text-slate-800 dark:text-white">{createdCredentials.email}</strong>.
                   </p>
                 </div>
@@ -279,8 +284,7 @@ export function AddInstructorModal({
                       Email Address * (Real Working Email)
                     </label>
                     <div className="relative mt-1.5">
-                      <input
-                        type="email"
+                      <EmailInput
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}

@@ -23,6 +23,7 @@ import {
 import { apiFetch } from "@/lib/api/base-url";
 import { downloadElementAsPdf } from "@/lib/utils/pdf-download";
 import { JKS_LOGO_BASE64 } from "@/lib/utils/logo-base64";
+import { CertificateSignature, drawCertificateSignature } from "@/components/common/certificate-signature";
 
 interface VerificationResult {
   valid: boolean;
@@ -278,18 +279,7 @@ function CertificateVerifyContent() {
     ctx.fillText("VERIFIED ACCREDITATION", 960, 905);
 
     // Right Signature
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "bold italic 30px serif";
-    ctx.fillText("Dr. J. K. Sundaram", 1780, 800);
-
-    ctx.fillStyle = "#334155";
-    ctx.font = "bold 16px sans-serif";
-    ctx.fillText("ACADEMIC DIRECTOR", 1780, 835);
-
-    ctx.fillStyle = "#64748B";
-    ctx.font = "14px sans-serif";
-    ctx.fillText("JKS Learning Technologies", 1780, 865);
+    drawCertificateSignature(ctx, 1780, result.directorName, result.directorRole);
 
     // Download
     const link = document.createElement("a");
@@ -586,17 +576,9 @@ function CertificateVerifyContent() {
                           </div>
                         </div>
 
-                        <div className="text-right space-y-0.5 shrink-0 pl-2">
-                          <div className="font-serif italic font-black text-slate-900 text-xs sm:text-sm">
-                            Dr. J. K. Sundaram
-                          </div>
-                          <div className="text-[9px] font-bold text-slate-700 uppercase tracking-wider">
-                            Academic Director
-                          </div>
-                          <div className="text-[8px] text-slate-500">
-                            JKS Learning Technologies
-                          </div>
-                        </div>
+                        <div className="shrink-0 pl-2">
+                    <CertificateSignature name={result.directorName} role={result.directorRole} size="sm" />
+                  </div>
                       </div>
                     </div>
 
@@ -628,17 +610,7 @@ function CertificateVerifyContent() {
                       </div>
 
                       {/* Right Column: Signature of Director */}
-                      <div className="text-right space-y-0.5">
-                        <div className="font-serif italic font-black text-slate-900 text-sm sm:text-base">
-                          Dr. J. K. Sundaram
-                        </div>
-                        <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                          Academic Director
-                        </div>
-                        <div className="text-[9px] text-slate-500">
-                          JKS Learning Technologies
-                        </div>
-                      </div>
+                      <CertificateSignature name={result.directorName} role={result.directorRole} size="lg" />
                     </div>
                   </div>
                 </div>

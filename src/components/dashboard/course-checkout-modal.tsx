@@ -99,9 +99,9 @@ export function CourseCheckoutModal({
   const [selectedEmiTenure, setSelectedEmiTenure] = useState(3);
 
   // Coupon state
-  const [couponCode, setCouponCode] = useState("ADMISSION10");
-  const [couponApplied, setCouponApplied] = useState(true);
-  const [couponDiscountPercent, setCouponDiscountPercent] = useState<number>(10);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponApplied, setCouponApplied] = useState(false);
+  const [couponDiscountPercent, setCouponDiscountPercent] = useState<number>(0);
   const [isFullDiscount, setIsFullDiscount] = useState<boolean>(false);
   const [couponMessage, setCouponMessage] = useState<string>("");
   const [couponError, setCouponError] = useState("");
@@ -252,7 +252,7 @@ export function CourseCheckoutModal({
         setCouponApplied(false);
         setIsFullDiscount(false);
         setCouponDiscountPercent(0);
-        setCouponError(result.message || "Invalid coupon code. Try ADMISSION10 or JKS100FREE.");
+        setCouponError(result.message || "Invalid coupon code.");
       }
     } catch {
       setCouponApplied(false);
@@ -723,7 +723,7 @@ export function CourseCheckoutModal({
                       type="text"
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      placeholder="ADMISSION10 or JKS100FREE"
+                      placeholder="Enter coupon code"
                       className="flex-1 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 uppercase outline-none focus:border-blue-500 dark:border-blue-800 dark:bg-surface-secondary dark:text-white"
                     />
                     <button

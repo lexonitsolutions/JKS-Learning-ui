@@ -119,7 +119,7 @@ export async function fetchInstructors(): Promise<StoredInstructor[]> {
 }
 
 export type InstructorMutationResult =
-  | { ok: true; instructor: StoredInstructor }
+  | { ok: true; instructor: StoredInstructor; emailSent?: boolean }
   | { ok: false; error: string };
 
 export async function createInstructor(input: {
@@ -151,7 +151,7 @@ export async function createInstructor(input: {
           : "Could not create the lecturer account.");
       return { ok: false, error: Array.isArray(msg) ? msg.join(", ") : msg };
     }
-    return { ok: true, instructor: toStoredInstructor(data) };
+    return { ok: true, instructor: toStoredInstructor(data), emailSent: data.emailSent === true };
   } catch {
     return { ok: false, error: "Could not reach the server. Please try again." };
   }

@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
+import { AUTH_BUTTON, AUTH_CARD, AUTH_INPUT, AUTH_PAGE, AuthArtPanel, AuthField } from "@/components/ui/auth-shell";
 
 import {
   loginWithApi,
@@ -19,252 +19,24 @@ import {
 } from "@/lib/auth/use-mock-auth";
 import type { MockRole } from "@/lib/auth/mock-users";
 
-import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { JksLogo } from "@/components/common/jks-logo";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useSignIn, useSignUp } from "@clerk/nextjs/legacy";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { useMockSession, logoutMockSession } from "@/lib/auth/use-mock-auth";
 import { isSafeInternalPath, setPostLoginTarget } from "@/lib/auth/post-login";
-import {
-  CheckCircle2,
-  ShieldCheck,
-  ShieldAlert,
-  Mail,
-  RefreshCw,
-  Sparkles,
-  Lock,
-  ArrowLeft,
-  X,
-} from "lucide-react";
+import { CheckCircle2, ShieldAlert, RefreshCw, ArrowLeft, X, Mail, Lock, User, Phone } from "lucide-react";
 
 export type AuthMode = "login" | "register";
 
-type RelativeRoute = {
-  start: { xRatio: number; yRatio: number; delay: number };
-  end: { xRatio: number; yRatio: number; delay: number };
-  color: string;
-};
-
-function DotMap({ reducedMotion = false }: { reducedMotion?: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-
-  const routes: RelativeRoute[] = [
-    { start: { xRatio: 0.2, yRatio: 0.25, delay: 0 }, end: { xRatio: 0.55, yRatio: 0.2, delay: 2 }, color: "#3b82f6" },
-    { start: { xRatio: 0.55, yRatio: 0.2, delay: 2 }, end: { xRatio: 0.78, yRatio: 0.45, delay: 4 }, color: "#6366f1" },
-    { start: { xRatio: 0.15, yRatio: 0.6, delay: 1 }, end: { xRatio: 0.45, yRatio: 0.75, delay: 3 }, color: "#2563eb" },
-    { start: { xRatio: 0.8, yRatio: 0.3, delay: 0.5 }, end: { xRatio: 0.5, yRatio: 0.65, delay: 2.5 }, color: "#4f46e5" },
-    { start: { xRatio: 0.35, yRatio: 0.8, delay: 1.5 }, end: { xRatio: 0.82, yRatio: 0.7, delay: 3.5 }, color: "#38bdf8" },
-  ];
-
-  // Measure container dimensions immediately on mount
-  useEffect(() => {
-    const updateSize = () => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          setDimensions({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
-        }
-      }
-    };
-
-    updateSize();
-
-    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
-      const resizeObserver = new ResizeObserver((entries) => {
-        if (!entries[0]) return;
-        const { width, height } = entries[0].contentRect;
-        if (width > 0 && height > 0) {
-          setDimensions({ width: Math.floor(width), height: Math.floor(height) });
-        }
-      });
-      resizeObserver.observe(containerRef.current);
-      return () => resizeObserver.disconnect();
-    } else {
-      window.addEventListener("resize", updateSize);
-      return () => window.removeEventListener("resize", updateSize);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!dimensions.width || !dimensions.height) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    canvas.width = Math.floor(dimensions.width * dpr);
-    canvas.height = Math.floor(dimensions.height * dpr);
-
-    // Generate dots grid
-    const dots: { x: number; y: number; radius: number; opacity: number }[] = [];
-    const gap = 16;
-    const dotRadius = 1.2;
-
-    for (let x = gap; x < dimensions.width; x += gap) {
-      for (let y = gap; y < dimensions.height; y += gap) {
-        const nx = x / dimensions.width;
-        const ny = y / dimensions.height;
-        // World / constellation clusters
-        const isInCluster =
-          (nx > 0.08 && nx < 0.32 && ny > 0.12 && ny < 0.45) ||
-          (nx > 0.15 && nx < 0.38 && ny > 0.48 && ny < 0.88) ||
-          (nx > 0.42 && nx < 0.65 && ny > 0.15 && ny < 0.48) ||
-          (nx > 0.48 && nx < 0.72 && ny > 0.52 && ny < 0.82) ||
-          (nx > 0.68 && nx < 0.92 && ny > 0.18 && ny < 0.55) ||
-          (nx > 0.75 && nx < 0.94 && ny > 0.62 && ny < 0.85);
-
-        if (isInCluster && Math.random() > 0.35) {
-          dots.push({ x, y, radius: dotRadius, opacity: Math.random() * 0.4 + 0.2 });
-        } else if (Math.random() > 0.85) {
-          dots.push({ x, y, radius: dotRadius * 0.8, opacity: Math.random() * 0.15 + 0.05 });
-        }
-      }
-    }
-
-    let animationFrameId: number;
-    let startTime = Date.now();
-
-    function drawStatic() {
-      if (!ctx) return;
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, dimensions.width, dimensions.height);
-      dots.forEach((dot) => {
-        ctx.beginPath();
-        ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(59, 130, 246, ${dot.opacity})`;
-        ctx.fill();
-      });
-      ctx.restore();
-    }
-
-    if (reducedMotion) {
-      drawStatic();
-      return;
-    }
-
-    function draw() {
-      if (!ctx) return;
-      try {
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, dimensions.width, dimensions.height);
-
-        // Draw dots
-        dots.forEach((dot) => {
-          ctx.beginPath();
-          ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(59, 130, 246, ${dot.opacity})`;
-          ctx.fill();
-        });
-
-        // Draw dynamic glowing routes
-        const currentTime = (Date.now() - startTime) / 1000;
-        routes.forEach((route) => {
-          const startX = route.start.xRatio * dimensions.width;
-          const startY = route.start.yRatio * dimensions.height;
-          const endX = route.end.xRatio * dimensions.width;
-          const endY = route.end.yRatio * dimensions.height;
-
-          const elapsed = currentTime - route.start.delay;
-          if (elapsed <= 0) return;
-
-          const duration = 3.2;
-          const loopTime = 6;
-          const cycle = elapsed % loopTime;
-          const progress = Math.min(Math.max(cycle / duration, 0), 1);
-
-          // Route path line (subtle trail)
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.lineTo(endX, endY);
-          ctx.strokeStyle = "rgba(59, 130, 246, 0.12)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-
-          // Active animated connecting line
-          const currX = startX + (endX - startX) * progress;
-          const currY = startY + (endY - startY) * progress;
-
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.lineTo(currX, currY);
-          ctx.strokeStyle = route.color;
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          // Start node
-          ctx.beginPath();
-          ctx.arc(startX, startY, 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = route.color;
-          ctx.fill();
-
-          // Traveling beam head
-          ctx.beginPath();
-          ctx.arc(currX, currY, 3, 0, Math.PI * 2);
-          ctx.fillStyle = "#60a5fa";
-          ctx.fill();
-
-          // Outer pulse glow
-          ctx.beginPath();
-          ctx.arc(currX, currY, 6, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(96, 165, 250, 0.35)";
-          ctx.fill();
-
-          // Target node when reached
-          if (progress >= 0.98) {
-            ctx.beginPath();
-            ctx.arc(endX, endY, 3, 0, Math.PI * 2);
-            ctx.fillStyle = route.color;
-            ctx.fill();
-          }
-        });
-
-        ctx.restore();
-      } catch {
-        // Safe drawing error boundary
-      }
-
-      animationFrameId = requestAnimationFrame(draw);
-    }
-
-    draw();
-
-    return () => {
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
-    };
-  }, [dimensions, reducedMotion]);
-
-  return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        style={{ width: dimensions.width || "100%", height: dimensions.height || "100%" }}
-        className="absolute inset-0 block pointer-events-none"
-      />
-    </div>
-  );
-}
-
-const COPY: Record<
-  AuthMode,
-  { panelTitle: string; panelBody: string; heading: string; subheading: string }
-> = {
+const COPY: Record<AuthMode, { heading: string; subheading: string }> = {
   login: {
-    panelTitle: "JKS Learning",
-    panelBody: "Sign in to continue your learning journey and pick up where you left off.",
-    heading: "Welcome back",
-    subheading: "Sign in to your account",
+    heading: "Welcome back!",
+    subheading: "Sign in to continue learning.",
   },
   register: {
-    panelTitle: "JKS Learning",
-    panelBody: "Create an account for structured courses and AI-evaluated mock interviews.",
     heading: "Create your account",
-    subheading: "Start with free demo lessons on any course",
+    subheading: "Start with free demo lessons on any course.",
   },
 };
 
@@ -353,7 +125,6 @@ function readClerkError(err: unknown, strategy: string): string {
 export function TravelConnectSignIn({ mode }: { mode: AuthMode }) {
   const searchParams = useSearchParams();
   const from = searchParams?.get("from") || "/dashboard";
-  const reducedMotion = useReducedMotion();
   const copy = COPY[mode];
   const { signIn, isLoaded: isSignInLoaded } = useSignIn();
   const { isSignedIn, isLoaded: isAuthLoaded, signOut } = useAuth();
@@ -362,7 +133,8 @@ export function TravelConnectSignIn({ mode }: { mode: AuthMode }) {
   const [oauthLoading, setOauthLoading] = useState<string | null>(null);
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
-  const [verifyingEmailAddress, setVerifyingEmailAddress] = useState("");
+  // The form waits for the artwork only on first load, not between steps.
+  const [introPlayed, setIntroPlayed] = useState(false);
 
   const isBlocked = searchParams?.get("blocked") === "1" || session?.status === "BLOCKED";
 
@@ -432,223 +204,163 @@ export function TravelConnectSignIn({ mode }: { mode: AuthMode }) {
     }
   };
 
-  const cardMotion = reducedMotion
-    ? {}
-    : { initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 }, transition: { duration: 0.5 } };
+  const closeLink = (
+    <Link
+      href="/"
+      title="Close and return to home"
+      aria-label="Close"
+      className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+    >
+      <X className="h-4 w-4" />
+    </Link>
+  );
 
   // If already authenticated, show friendly redirect card
   if (isAuthenticated) {
     return (
-      <motion.div
-        {...cardMotion}
-        className="relative mx-auto flex w-full max-w-md flex-col items-center justify-center rounded-3xl bg-white dark:bg-surface-secondary p-8 text-center shadow-2xl border border-slate-100 dark:border-slate-800/80"
-      >
-        {/* Top-right Close / Back to Home Button */}
-        <Link
-          href="/"
-          title="Close and return to home"
-          aria-label="Close"
-          className="absolute top-4 right-4 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-500 hover:text-slate-900 dark:bg-slate-800/90 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer border border-slate-200/50 dark:border-slate-700/50"
-        >
-          <X className="h-4 w-4" />
-        </Link>
-
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-400 mb-4">
-          <CheckCircle2 className="h-8 w-8 text-[#2563EB] dark:text-blue-400" />
+      <div className={cn(AUTH_CARD, "max-w-md p-8 text-center")}>
+        {closeLink}
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-primary-ink dark:bg-blue-500/15">
+          <CheckCircle2 className="h-6 w-6" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 dark:text-white">Already Signed In</h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-          You are currently signed in as{" "}
-          <span className="font-bold text-slate-800 dark:text-slate-200">{userEmail || userName}</span>.
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">You are already signed in</h2>
+        <p className="mt-1.5 break-words text-sm text-slate-600 dark:text-slate-400">
+          Signed in as <span className="font-semibold text-slate-900 dark:text-slate-200">{userEmail || userName}</span>
         </p>
-        <div className="mt-6 flex flex-col gap-3 w-full">
-          <button
-            type="button"
-            onClick={() => window.location.assign(from)}
-            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25 hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
-          >
-            Go to Dashboard <ArrowRight className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              await performLogout(signOut);
-            }}
-            className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 py-2 transition-colors cursor-pointer"
-          >
-            Sign in with a different account
-          </button>
-        </div>
-      </motion.div>
+        <button type="button" onClick={() => window.location.assign(from)} className={cn(AUTH_BUTTON, "mt-6")}>
+          Go to dashboard <ArrowRight className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            await performLogout(signOut);
+          }}
+          className="mt-3 w-full cursor-pointer py-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        >
+          Sign in with a different account
+        </button>
+      </div>
     );
   }
 
+  const handleVerification = (verifying: boolean) => {
+    setIntroPlayed(true);
+    setIsVerifyingEmail(verifying);
+  };
+
   return (
-    <motion.div
-      {...cardMotion}
-      className="relative mx-auto flex w-full max-w-4xl flex-col md:flex-row overflow-hidden rounded-3xl bg-white dark:bg-surface-secondary shadow-2xl border border-slate-100 dark:border-slate-800/80"
-    >
-      {/* Top-right Close / Back to Home Button */}
+    <div className={cn("fixed inset-0 z-20 overflow-y-auto overflow-x-hidden", AUTH_PAGE)}>
       <Link
         href="/"
         title="Close and return to home"
         aria-label="Close"
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-500 hover:text-slate-900 dark:bg-slate-800/90 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white transition-all shadow-xs backdrop-blur-xs cursor-pointer border border-slate-200/60 dark:border-slate-700/60"
+        className="absolute right-16 top-3.5 z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:text-white sm:right-[4.5rem] sm:top-5"
       >
         <X className="h-4 w-4" />
       </Link>
 
-      {/* Desktop Left side — animated dot map + brand */}
-      <div className="relative hidden h-[620px] w-1/2 overflow-hidden border-r border-slate-100 dark:border-slate-800/80 md:block">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-indigo-50/50 to-blue-100/70 dark:from-background dark:via-surface-secondary dark:to-surface-elevated">
-          <DotMap reducedMotion={reducedMotion} />
+      <div className="flex min-h-full flex-col lg:flex-row">
+        <AuthArtPanel mode={mode} />
 
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-8 text-center">
-            <FadeIn reducedMotion={reducedMotion} delay={0.6} className="mb-6">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-indigo-600 shadow-xl shadow-blue-500/25">
-                {isVerifyingEmail ? (
-                  <ShieldCheck className="h-7 w-7 text-white" />
-                ) : (
-                  <ArrowRight className="h-7 w-7 text-white" />
-                )}
+        <div
+          style={{ "--auth-base": introPlayed ? "0s" : "2s" } as React.CSSProperties}
+          className="relative flex w-full flex-col px-5 pb-10 pt-6 sm:px-10 lg:order-1 lg:min-h-dvh lg:w-1/2 lg:pt-6"
+        >
+          <div className="auth-rise hidden self-start lg:block" style={{ "--auth-delay": "0.2s" } as React.CSSProperties}>
+            <JksLogo size="md" />
+          </div>
+
+          <div className="mx-auto my-auto w-full max-w-sm lg:py-8">
+            <div className="auth-stagger">
+              <div className="mb-6 flex justify-center lg:hidden">
+                <JksLogo size="md" />
               </div>
-            </FadeIn>
-            <FadeIn reducedMotion={reducedMotion} delay={0.7}>
-              <h2 className="mb-2 bg-gradient-to-r from-blue-700 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-3xl font-black text-transparent">
-                {isVerifyingEmail ? "Security Verification" : copy.panelTitle}
-              </h2>
-            </FadeIn>
-            <FadeIn reducedMotion={reducedMotion} delay={0.8}>
-              <p className="max-w-xs text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                {isVerifyingEmail
-                  ? "Enter the 6-digit confirmation code sent to your inbox to activate your student account."
-                  : copy.panelBody}
-              </p>
-            </FadeIn>
+
+              {isBlocked && (
+                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
+                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <div>
+                    <p className="font-semibold">Account blocked</p>
+                    <p className="mt-1 leading-relaxed">
+                      Your account has been blocked by the administrator. Login and learning portal access is disabled. Please contact <span className="font-semibold underline">jkslearning11@gmail.com</span> for assistance.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!isVerifyingEmail && (
+                <div className={cn("text-center", mode === "register" ? "mb-6" : "mb-8")}>
+                  {mode === "register" && <Steps current={1} />}
+                  <h1 className="text-3xl font-bold tracking-tight text-[#0B1F3A] dark:text-white">{copy.heading}</h1>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{copy.subheading}</p>
+                </div>
+              )}
+            </div>
+
+            {mode === "login" ? <LoginFields /> : <RegisterFields onVerificationChange={handleVerification} />}
+
+            {!isVerifyingEmail && (
+              <div className="auth-rise" style={{ "--auth-delay": "calc(var(--auth-base) + 0.55s)" } as React.CSSProperties}>
+                <div className="my-5 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                  or
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                </div>
+
+                <div className="flex justify-center gap-4">
+                  {(
+                    [
+                      ["oauth_google", "Google", <GoogleIcon key="g" />],
+                      ["oauth_github", "GitHub", <GithubIcon key="h" />],
+                    ] as const
+                  ).map(([strategy, label, icon]) => (
+                    <button
+                      key={strategy}
+                      type="button"
+                      disabled={oauthLoading !== null}
+                      onClick={() => handleSocialAuth(strategy)}
+                      aria-label={`Continue with ${label}`}
+                      title={`Continue with ${label}`}
+                      className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-white/[0.06] dark:text-white"
+                    >
+                      {oauthLoading === strategy ? <RefreshCw className="h-4 w-4 animate-spin" /> : icon}
+                    </button>
+                  ))}
+                </div>
+
+                {oauthError && (
+                  <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-center text-xs leading-relaxed text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                    {oauthError}
+                  </p>
+                )}
+
+                <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+                  {mode === "login" ? "Don't have an account? " : "Already have an account? "}
+                  <Link href={mode === "login" ? "/sign-up" : "/login"} className="font-semibold text-primary-ink hover:underline">
+                    {mode === "login" ? "Sign up" : "Sign in"}
+                  </Link>
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-      {/* Right side — form */}
-      <div className="flex w-full flex-col justify-center bg-white dark:bg-surface-secondary p-6 sm:p-8 md:w-1/2 md:p-10">
-        <FadeIn reducedMotion={reducedMotion} delay={0} y={20}>
-          <div className="mb-6 flex items-center justify-between gap-2 pr-9 sm:pr-10">
-            <JksLogo size="md" />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/60 px-3 py-1 text-[11px] font-bold text-[#2563EB] dark:text-blue-400">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-              </span>
-              {isVerifyingEmail
-                ? "Security Check"
-                : mode === "login"
-                ? "Secure Login"
-                : "New Account"}
-            </span>
-          </div>
-
-          {isBlocked && (
-            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-semibold text-rose-900 shadow-sm dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200 animate-in fade-in slide-in-from-top-2 duration-300">
-              <ShieldAlert className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-              <div>
-                <p className="font-bold text-rose-800 dark:text-rose-300 text-sm">Access Denied: Account Blocked</p>
-                <p className="mt-1 text-rose-700 dark:text-rose-300/90 leading-relaxed font-normal">
-                  Your account has been blocked by the administrator. Login and learning portal access is disabled. Please contact <span className="font-semibold text-rose-900 dark:text-rose-200 underline">jkslearning11@gmail.com</span> for assistance.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {!isVerifyingEmail && (
-            <>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">{copy.heading}</h1>
-              <p className="mt-1 mb-6 text-xs text-slate-500 dark:text-slate-400 font-medium">{copy.subheading}</p>
-
-              <div className="mb-6 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={oauthLoading !== null}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-surface-elevated p-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition-all duration-300 hover:bg-slate-100 dark:hover:bg-surface-hover hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer disabled:opacity-60"
-                  onClick={() => handleSocialAuth("oauth_google")}
-                >
-                  <GoogleIcon />
-                  <span className="truncate">
-                    {oauthLoading === "oauth_google" ? "Connecting…" : "Google"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={oauthLoading !== null}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-surface-elevated p-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition-all duration-300 hover:bg-slate-100 dark:hover:bg-surface-hover hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer disabled:opacity-60"
-                  onClick={() => handleSocialAuth("oauth_github")}
-                >
-                  <GithubIcon />
-                  <span className="truncate">
-                    {oauthLoading === "oauth_github" ? "Connecting…" : "GitHub"}
-                  </span>
-                </button>
-              </div>
-
-              {oauthError && (
-                <p
-                  role="alert"
-                  className="mb-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs font-medium leading-relaxed text-red-700 dark:text-red-300"
-                >
-                  {oauthError}
-                </p>
-              )}
-
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase font-bold tracking-wider">
-                  <span className="bg-white dark:bg-surface-secondary px-3 text-slate-400 dark:text-slate-400">or</span>
-                </div>
-              </div>
-            </>
-          )}
-
-          {mode === "login" ? (
-            <LoginFields />
-          ) : (
-            <RegisterFields
-              onVerificationChange={(verifying, email) => {
-                setIsVerifyingEmail(verifying);
-                setVerifyingEmailAddress(email || "");
-              }}
-            />
-          )}
-        </FadeIn>
-      </div>
-    </motion.div>
+    </div>
   );
 }
 
-function FadeIn({
-  children,
-  reducedMotion,
-  delay,
-  y = -20,
-  className,
-}: {
-  children: React.ReactNode;
-  reducedMotion: boolean;
-  delay: number;
-  y?: number;
-  className?: string;
-}) {
-  if (reducedMotion) return <div className={className}>{children}</div>;
+function Steps({ current }: { current: 1 | 2 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.5 }}
-      className={className}
-    >
-      {children}
-    </motion.div>
+    <div className="mb-4">
+      <div className="flex justify-center gap-1.5" aria-hidden="true">
+        {[1, 2].map((n) => (
+          <span key={n} className={cn("h-1 w-10 rounded-full", n <= current ? "bg-primary-fill" : "bg-slate-200 dark:bg-slate-700")} />
+        ))}
+      </div>
+      <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+        Step {current} of 2 · {current === 1 ? "Your details" : "Verify your email"}
+      </p>
+    </div>
   );
 }
 
@@ -664,16 +376,14 @@ function PasswordInput({
       <input
         id={id}
         type={visible ? "text" : "password"}
-        className={cn(
-          "w-full rounded-md border border-gray-200 dark:border-slate-700/80 bg-gray-50 dark:bg-input-bg px-3 py-2.5 pr-10 text-sm text-gray-800 dark:text-white outline-none placeholder:text-gray-400 dark:placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500",
-          className
-        )}
+        className={cn(AUTH_INPUT, "pr-11", className)}
         {...props}
       />
       <button
         type="button"
-        className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"
+        className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"
         onClick={onToggle}
+        aria-label={visible ? "Hide password" : "Show password"}
         tabIndex={-1}
       >
         {visible ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -689,40 +399,11 @@ function SubmitButton({
   children: React.ReactNode;
   disabled?: boolean;
 }) {
-  const reducedMotion = useReducedMotion();
-  const [isHovered, setIsHovered] = useState(false);
-
   return (
-    <motion.div
-      whileHover={reducedMotion ? undefined : { scale: 1.01 }}
-      whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-      onHoverStart={() => setIsHovered(true)}
-      onHoverEnd={() => setIsHovered(false)}
-      className="pt-2"
-    >
-      <button
-        type="submit"
-        disabled={disabled}
-        className={cn(
-          "relative w-full overflow-hidden rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 py-2.5 text-sm font-medium text-white transition-all duration-300 hover:from-blue-600 hover:to-indigo-700 disabled:pointer-events-none disabled:opacity-60",
-          isHovered && !reducedMotion ? "shadow-lg shadow-blue-200 dark:shadow-none" : ""
-        )}
-      >
-        <span className="flex items-center justify-center">
-          {children}
-          <ArrowRight className="ml-2 h-4 w-4" />
-        </span>
-        {isHovered && !reducedMotion && (
-          <motion.span
-            initial={{ left: "-100%" }}
-            animate={{ left: "100%" }}
-            transition={{ duration: 1, ease: "easeInOut" }}
-            className="absolute top-0 bottom-0 left-0 w-20 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-            style={{ filter: "blur(8px)" }}
-          />
-        )}
-      </button>
-    </motion.div>
+    <button type="submit" disabled={disabled} className={AUTH_BUTTON}>
+      {children}
+      <ArrowRight className="h-4 w-4" />
+    </button>
   );
 }
 
@@ -772,66 +453,49 @@ function LoginFields() {
   };
 
   return (
-    <>
-      <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div>
-          <label htmlFor="login-email" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Email address <span className="text-blue-500">*</span>
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            placeholder="name@example.com"
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-input-bg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:border-blue-500 focus:bg-white dark:focus:bg-surface-elevated focus:ring-4 focus:ring-blue-500/15 transition-all"
-            {...register("email")}
-          />
-          {errors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.email.message}</p>}
-        </div>
+    <form className="auth-stagger space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <AuthField id="login-email" label="Email" icon={Mail} error={errors.email?.message}>
+        <input
+          id="login-email"
+          type="email"
+          autoComplete="email"
+          placeholder="name@example.com"
+          aria-invalid={!!errors.email}
+          className={cn(AUTH_INPUT, "pl-12")}
+          {...register("email")}
+        />
+      </AuthField>
 
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Password <span className="text-blue-500">*</span>
-            </label>
-            <Link
-              href="/forgot-password"
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-            >
-              Forgot password?
-            </Link>
-          </div>
+      <div>
+        <AuthField id="login-password" label="Password" icon={Lock} error={errors.password?.message}>
           <PasswordInput
             id="login-password"
             autoComplete="current-password"
             placeholder="Enter your password"
+            aria-invalid={!!errors.password}
+            className="pl-12"
             visible={visible}
             onToggle={() => setVisible((v) => !v)}
             {...register("password")}
           />
-          {errors.password && (
-            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.password.message}</p>
-          )}
-        </div>
-
-        {formError && (
-          <p className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 leading-relaxed">
-            {formError}
-          </p>
-        )}
-
-        <SubmitButton disabled={isSubmitting}>
-          {isSubmitting ? "Signing in…" : "Sign in to Dashboard"}
-        </SubmitButton>
-
-        <p className="pt-1 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
-          Don&apos;t have an account?{" "}
-          <Link href="/sign-up" className="font-bold text-blue-600 dark:text-blue-400 hover:underline">
-            Create account
+        </AuthField>
+        <div className="mt-2 flex justify-end">
+          <Link href="/forgot-password" className="text-xs font-semibold text-primary-ink hover:underline">
+            Forgot password?
           </Link>
+        </div>
+      </div>
+
+      {formError && (
+        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold leading-relaxed text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+          {formError}
         </p>
-      </form>
-    </>
+      )}
+
+      <div>
+        <SubmitButton disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in"}</SubmitButton>
+      </div>
+    </form>
   );
 }
 
@@ -903,7 +567,7 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
     setResendCooldown(30);
     setOtp(["", "", "", "", "", ""]);
     setOtpError(null);
-    setOtpSuccessMsg("We sent a 6-digit verification code to your email.");
+    setOtpSuccessMsg(null);
   };
 
   // OTP Input handlers
@@ -1017,7 +681,7 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
         if (factor && "emailAddressId" in factor) {
           await signIn.prepareFirstFactor({ strategy: "email_code", emailAddressId: factor.emailAddressId });
           setResendCooldown(30);
-          setOtpSuccessMsg("A fresh 6-digit code has been sent to your inbox!");
+          setOtpSuccessMsg("A new code is on its way to your inbox.");
           return;
         }
       }
@@ -1025,7 +689,7 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
       const result = await sendRegistrationOtpWithApi(registeredEmail, pendingValues?.name, pendingValues?.phone);
       if (result.ok) {
         setResendCooldown(30);
-        setOtpSuccessMsg("A fresh 6-digit code has been sent to your inbox!");
+        setOtpSuccessMsg("A new code is on its way to your inbox.");
       } else {
         setOtpError(result.error || "Failed to resend verification code.");
       }
@@ -1046,44 +710,32 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
   };
 
   // =========================================================================
-  // STEP 2: SLEEK & PROFESSIONAL 6-DIGIT OTP VERIFICATION SCREEN
+  // STEP 2: EMAIL VERIFICATION
   // =========================================================================
   if (pendingVerification) {
     return (
-      <form onSubmit={handleVerifyOtp} className="space-y-5 animate-in fade-in duration-300">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 px-3.5 py-1 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-xs">
-            <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <span>Step 2 of 2: Security Verification</span>
-          </div>
+      <form onSubmit={handleVerifyOtp} className="auth-stagger">
+        <button
+          type="button"
+          onClick={handleBackToRegistration}
+          className="mb-8 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
 
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Check Your Email
-          </h2>
+        <Steps current={2} />
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Check your email</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          Enter the 6-digit code we sent to{" "}
+          <span className="break-all font-semibold text-slate-900 dark:text-slate-200">{registeredEmail}</span>.{" "}
+          <button type="button" onClick={handleBackToRegistration} className="cursor-pointer font-semibold text-primary-ink hover:underline">
+            Change
+          </button>
+        </p>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium max-w-xs mx-auto leading-relaxed">
-            We sent a 6-digit confirmation code to:
-          </p>
-
-          <div className="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-surface-elevated border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 shadow-xs">
-            <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="truncate max-w-[200px]">{registeredEmail}</span>
-            <button
-              type="button"
-              onClick={handleBackToRegistration}
-              className="ml-1 text-[11px] font-sans font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline cursor-pointer"
-            >
-              Change
-            </button>
-          </div>
-        </div>
-
-        {/* 6-Digit Interactive OTP Inputs */}
-        <div className="py-2">
-          <label className="block text-center text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-3">
-            Enter 6-Digit Code
-          </label>
-          <div className="flex items-center justify-center gap-2 sm:gap-2.5">
+        <fieldset className="mt-7">
+          <legend className="sr-only">Verification code</legend>
+          <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
             {otp.map((digit, index) => (
               <input
                 key={index}
@@ -1095,94 +747,54 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
                 pattern="[0-9]*"
                 maxLength={1}
                 value={digit}
+                aria-label={`Digit ${index + 1}`}
+                aria-invalid={!!otpError}
                 onChange={(e) => handleOtpChange(e.target.value, index)}
                 onKeyDown={(e) => handleOtpKeyDown(e, index)}
                 onPaste={handleOtpPaste}
-                className={`h-12 w-10 sm:h-14 sm:w-12 rounded-xl text-center font-mono text-xl sm:text-2xl font-black text-slate-900 dark:text-white outline-none transition-all duration-200 ${
-                  digit
-                    ? "border-2 border-blue-600 dark:border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 shadow-md shadow-blue-500/10 scale-105"
-                    : "border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-input-bg focus:border-blue-600 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-surface-elevated focus:ring-4 focus:ring-blue-500/15 focus:scale-105"
-                }`}
+                className={cn(AUTH_INPUT, "h-14 min-w-0 rounded-2xl px-0 text-center text-xl font-semibold tabular-nums")}
               />
             ))}
           </div>
-        </div>
+        </fieldset>
 
-        {/* Error / Success Feedback */}
         {otpError && (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-center text-xs font-semibold leading-relaxed text-rose-700 dark:text-rose-300 animate-in fade-in"
-          >
+          <p role="alert" className="mt-3 text-sm leading-relaxed text-rose-600 dark:text-rose-400">
             {otpError}
           </p>
         )}
-
         {otpSuccessMsg && (
-          <p className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-center text-xs font-semibold leading-relaxed text-emerald-700 dark:text-emerald-300 animate-in fade-in">
+          <p role="status" className="mt-3 text-sm leading-relaxed text-emerald-700 dark:text-emerald-400">
             {otpSuccessMsg}
           </p>
         )}
 
-        {/* Verify Submit Button */}
-        <button
-          type="submit"
-          disabled={verifying || otp.join("").length !== 6}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 px-4 text-sm font-bold text-white shadow-lg shadow-blue-500/25 hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        <button type="submit" disabled={verifying || otp.join("").length !== 6} className={cn(AUTH_BUTTON, "mt-6")}>
           {verifying ? (
             <>
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              <span>Verifying Code…</span>
+              <RefreshCw className="h-4 w-4 animate-spin" /> Verifying…
             </>
           ) : (
-            <>
-              <span>Verify &amp; Launch Dashboard</span>
-              <ArrowRight className="h-4 w-4" />
-            </>
+            "Verify email"
           )}
         </button>
 
-        {/* Resend Code & Back actions */}
-        <div className="flex flex-col items-center gap-2 text-center text-xs text-slate-500 dark:text-slate-400 pt-1">
-          <div>
-            Didn&apos;t receive the email?{" "}
-            {resendCooldown > 0 ? (
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Resend in <strong className="font-mono text-blue-600 dark:text-blue-400">{resendCooldown}s</strong>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleResendCode}
-                disabled={isResending}
-                className="font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline cursor-pointer inline-flex items-center gap-1"
-              >
-                {isResending ? (
-                  <>
-                    <RefreshCw className="h-3 w-3 animate-spin" /> Sending…
-                  </>
-                ) : (
-                  "Resend code"
-                )}
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleBackToRegistration}
-            className="flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors pt-2 cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to registration
-          </button>
-        </div>
-
-        {/* Security Seal */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-400">
-          <Lock className="h-3 w-3 text-slate-400 dark:text-slate-400" />
-          <span>256-Bit Encrypted Security &bull; Official JKS Credentials</span>
-        </div>
+        <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
+          Didn&apos;t get the code?{" "}
+          {resendCooldown > 0 ? (
+            <span className="tabular-nums">Resend in {resendCooldown}s</span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleResendCode}
+              disabled={isResending}
+              className="cursor-pointer font-semibold text-primary-ink hover:underline disabled:opacity-60"
+            >
+              {isResending ? "Sending…" : "Resend code"}
+            </button>
+          )}
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">Check your spam folder too.</p>
       </form>
     );
   }
@@ -1191,9 +803,9 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
   // STEP 1: INITIAL REGISTRATION FORM
   // =========================================================================
   return (
-    <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form className="auth-stagger space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
       {formError && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 space-y-1.5 animate-in fade-in">
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 space-y-1.5 animate-in fade-in">
           <p>{formError}</p>
           {formError.includes("already exists") && (
             <div className="pt-0.5">
@@ -1208,102 +820,78 @@ function RegisterFields({ onVerificationChange }: RegisterFieldsProps) {
         </div>
       )}
 
-      <div>
-        <label htmlFor="register-name" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Full name <span className="text-blue-500">*</span>
-        </label>
+      <AuthField id="register-name" label="Full name" icon={User} error={errors.name?.message}>
         <input
           id="register-name"
           type="text"
           autoComplete="name"
           placeholder="e.g. Rahul Sharma"
-          className="w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-input-bg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:border-blue-500 focus:bg-white dark:focus:bg-surface-elevated focus:ring-4 focus:ring-blue-500/15 transition-all"
+          aria-invalid={!!errors.name}
+          className={cn(AUTH_INPUT, "pl-12")}
           {...register("name")}
         />
-        {errors.name && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.name.message}</p>}
-      </div>
+      </AuthField>
 
-      <div>
-        <label htmlFor="register-email" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Email address <span className="text-blue-500">*</span>
-        </label>
+      <AuthField id="register-email" label="Email" icon={Mail} error={errors.email?.message}>
         <input
           id="register-email"
           type="email"
           autoComplete="email"
           placeholder="name@example.com"
-          className="w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-input-bg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:border-blue-500 focus:bg-white dark:focus:bg-surface-elevated focus:ring-4 focus:ring-blue-500/15 transition-all"
+          aria-invalid={!!errors.email}
+          className={cn(AUTH_INPUT, "pl-12")}
           {...register("email")}
         />
-        {errors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.email.message}</p>}
-      </div>
+      </AuthField>
 
-      <div>
-        <label htmlFor="register-phone" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Mobile number (10 Digits) <span className="text-blue-500">*</span>
-        </label>
+      <AuthField id="register-phone" label="Mobile number" icon={Phone} error={errors.phone?.message}>
         <input
           id="register-phone"
           type="tel"
           inputMode="numeric"
           maxLength={10}
           autoComplete="tel"
-          placeholder="9876543210"
-          className="w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-input-bg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:border-blue-500 focus:bg-white dark:focus:bg-surface-elevated focus:ring-4 focus:ring-blue-500/15 transition-all font-mono"
+          placeholder="10-digit number"
+          aria-invalid={!!errors.phone}
+          className={cn(AUTH_INPUT, "pl-12")}
           {...register("phone", {
             onChange: (e) => {
               e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
             },
           })}
         />
-        {errors.phone && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.phone.message}</p>}
+      </AuthField>
+
+      <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+        <AuthField id="register-password" label="Password" icon={Lock} error={errors.password?.message}>
+          <PasswordInput
+            id="register-password"
+            autoComplete="new-password"
+            placeholder="5+ chars"
+            aria-invalid={!!errors.password}
+            className="pl-12"
+            visible={passwordVisible}
+            onToggle={() => setPasswordVisible((v) => !v)}
+            {...register("password")}
+          />
+        </AuthField>
+        <AuthField id="register-confirm" label="Confirm" icon={Lock} error={errors.confirmPassword?.message}>
+          <PasswordInput
+            id="register-confirm"
+            autoComplete="new-password"
+            placeholder="Repeat it"
+            aria-invalid={!!errors.confirmPassword}
+            className="pl-12"
+            visible={confirmVisible}
+            onToggle={() => setConfirmVisible((v) => !v)}
+            {...register("confirmPassword")}
+          />
+        </AuthField>
       </div>
 
       <div>
-        <div className="flex items-center justify-between mb-1">
-          <label htmlFor="register-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Password <span className="text-blue-500">*</span>
-          </label>
-          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-400">Min. 5 characters</span>
-        </div>
-        <PasswordInput
-          id="register-password"
-          autoComplete="new-password"
-          placeholder="Enter your password (min 5 characters)"
-          visible={passwordVisible}
-          onToggle={() => setPasswordVisible((v) => !v)}
-          {...register("password")}
-        />
-        {errors.password && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.password.message}</p>}
+        <SubmitButton disabled={isSubmitting}>{isSubmitting ? "Creating account…" : "Create account"}</SubmitButton>
       </div>
-
-      <div>
-        <label htmlFor="register-confirm" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Confirm password <span className="text-blue-500">*</span>
-        </label>
-        <PasswordInput
-          id="register-confirm"
-          autoComplete="new-password"
-          placeholder="Re-enter your password"
-          visible={confirmVisible}
-          onToggle={() => setConfirmVisible((v) => !v)}
-          {...register("confirmPassword")}
-        />
-        {errors.confirmPassword && (
-          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium">{errors.confirmPassword.message}</p>
-        )}
-      </div>
-
-      <SubmitButton disabled={isSubmitting}>
-        {isSubmitting ? "Creating account…" : "Create Student Account"}
-      </SubmitButton>
-
-      <p className="pt-1 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
-        Already have an account?{" "}
-        <Link href="/login" className="font-bold text-blue-600 dark:text-blue-400 hover:underline">
-          Sign in
-        </Link>
-      </p>
     </form>
   );
 }

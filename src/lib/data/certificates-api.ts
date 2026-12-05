@@ -12,6 +12,41 @@ export interface AdminCertificateItem {
   issuedAt: string;
   status: string;
   grade: string;
+  signatoryName?: string | null;
+  signatoryRole?: string | null;
+}
+
+export interface CertificateSignatory {
+  name: string;
+  role: string;
+}
+
+/** The saved signatory; null until an administrator has chosen one. */
+export async function fetchCertificateSignatory(): Promise<CertificateSignatory | null> {
+  try {
+    const res = await apiFetch("/admin/certificates/signatory", { cache: "no-store" });
+    if (res.ok) return (await res.json()).signatory ?? null;
+  } catch (err) {
+    console.warn("Failed to fetch the certificate signatory:", err);
+  }
+  return null;
+}
+
+export async function saveCertificateSignatory(
+  signatory: CertificateSignatory
+): Promise<{ signatory?: CertificateSignatory; error?: string }> {
+  try {
+    const res = await apiFetch("/admin/certificates/signatory", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ signatoryName: signatory.name, signatoryRole: signatory.role }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return { signatory: data.signatory };
+    return { error: data.message || "Could not save the signatory." };
+  } catch (err) {
+    return { error: (err as Error).message };
+  }
 }
 
 export async function fetchAdminCertificates(): Promise<AdminCertificateItem[]> {
@@ -82,13 +117,14 @@ export async function approveCourseCompletion(
 
 export async function issueCertificateByAdmin(
   userId: string,
-  courseId: string
+  courseId: string,
+  signatory: CertificateSignatory
 ): Promise<{ success: boolean; certificate?: any; error?: string }> {
   try {
     const res = await apiFetch("/admin/certificates/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, courseId }),
+      body: JSON.stringify({ userId, courseId, signatoryName: signatory.name, signatoryRole: signatory.role }),
     });
     if (res.ok) {
       const data = await res.json();

@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Eye, Loader2, Pencil, Plus, Power, Search, Trash2, UserCog, Users, X } from "lucide-react";
+import { Check, Copy, Eye, KeyRound, Loader2, MoreVertical, Pencil, Plus, Power, Search, Trash2, UserCog, Users, X } from "lucide-react";
 import {
   createHead,
   deleteHead,
   getHeadOverview,
   listHeads,
   listInstructorsWithHead,
+  resetHeadPassword,
   setHeadInstructors,
   updateHead,
   type HeadOverview,
@@ -18,6 +19,7 @@ import {
 import { NO_CHANGES } from "@/components/access/page-picker";
 import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
 import type { PageAccess } from "@/lib/api/access-api";
+import { EmailInput } from "@/components/common/email-input";
 
 const INPUT =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-input-bg dark:text-white";
@@ -40,6 +42,7 @@ export function HeadsManager() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<HeadSummary | null>(null);
   const [managing, setManaging] = useState<HeadSummary | null>(null);
+  const [resetting, setResetting] = useState<HeadSummary | null>(null);
   const [overview, setOverview] = useState<HeadOverview | null>(null);
 
   const load = useCallback(async () => {
@@ -108,6 +111,18 @@ export function HeadsManager() {
     }
   }
 
+  const actionsFor = (h: HeadSummary): HeadAction[] => {
+    const inactive = h.status === "BLOCKED";
+    return [
+      { label: "View details", icon: Eye, run: () => void openOverview(h) },
+      { label: "Manage instructors", icon: Users, run: () => setManaging(h) },
+      { label: "Edit details", icon: Pencil, run: () => setEditing(h) },
+      { label: "Reset password", icon: KeyRound, run: () => setResetting(h) },
+      { label: inactive ? "Reactivate" : "Deactivate", icon: Power, run: () => void toggleActive(h), danger: !inactive },
+      { label: "Delete", icon: Trash2, run: () => void removeHead(h), danger: true },
+    ];
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -153,22 +168,43 @@ export function HeadsManager() {
           {heads.length === 0 && <p className="mt-1 text-xs text-slate-500">Create a head, then assign instructors and batches to them.</p>}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-surface-secondary">
-          <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-3">Head</th>
-                <th className="px-4 py-3">Instructors</th>
-                <th className="px-4 py-3">Batches</th>
-                <th className="px-4 py-3">Students</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((h) => {
-                const inactive = h.status === "BLOCKED";
-                return (
+        <>
+          <ul className="space-y-3 md:hidden">
+            {filtered.map((h) => (
+              <li key={h.id} className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-surface-secondary">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{h.name}</div>
+                    <div className="break-all text-slate-500">{h.email}</div>
+                    <div className="mt-2"><StatusBadge head={h} /></div>
+                  </div>
+                  <ActionsMenu label={`Actions for ${h.name}`} actions={actionsFor(h)} />
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  {([["Instructors", h.instructorCount], ["Batches", h.batchCount], ["Students", h.studentCount]] as const).map(([name, count]) => (
+                    <div key={name} className="rounded-xl bg-slate-50 py-2 dark:bg-slate-800/50">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{name}</dt>
+                      <dd className="text-sm font-bold text-slate-900 dark:text-white">{count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-surface-secondary">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
+                <tr>
+                  <th className="px-4 py-3">Head</th>
+                  <th className="px-4 py-3">Instructors</th>
+                  <th className="px-4 py-3">Batches</th>
+                  <th className="px-4 py-3">Students</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map((h) => (
                   <tr key={h.id}>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-900 dark:text-white">{h.name}</div>
@@ -177,30 +213,16 @@ export function HeadsManager() {
                     <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.instructorCount}</td>
                     <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.batchCount}</td>
                     <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">{h.studentCount}</td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${inactive ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200"}`}>
-                        {inactive ? "Deactivated" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        <IconBtn label={`View ${h.name}`} onClick={() => openOverview(h)}><Eye className="h-3.5 w-3.5" /></IconBtn>
-                        <IconBtn label={`Manage instructors of ${h.name}`} onClick={() => setManaging(h)}><Users className="h-3.5 w-3.5" /></IconBtn>
-                        <IconBtn label={`Edit ${h.name}`} onClick={() => setEditing(h)}><Pencil className="h-3.5 w-3.5" /></IconBtn>
-                        <IconBtn label={inactive ? `Reactivate ${h.name}` : `Deactivate ${h.name}`} onClick={() => toggleActive(h)} danger={!inactive}>
-                          <Power className="h-3.5 w-3.5" />
-                        </IconBtn>
-                        <IconBtn label={`Delete ${h.name}`} onClick={() => removeHead(h)} danger>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </IconBtn>
-                      </div>
+                    <td className="px-4 py-3"><StatusBadge head={h} /></td>
+                    <td className="px-4 py-3 text-right">
+                      <ActionsMenu label={`Actions for ${h.name}`} actions={actionsFor(h)} />
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {creating && (
@@ -233,22 +255,91 @@ export function HeadsManager() {
           }}
         />
       )}
+      {resetting && <ResetPasswordModal head={resetting} onClose={() => setResetting(null)} />}
       {overview && <OverviewModal data={overview} onClose={() => setOverview(null)} />}
     </div>
   );
 }
 
-function IconBtn({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+function StatusBadge({ head }: { head: HeadSummary }) {
+  const inactive = head.status === "BLOCKED";
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-surface-hover ${danger ? "hover:text-rose-600" : ""}`}
-    >
-      {children}
-    </button>
+    <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${inactive ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200"}`}>
+      {inactive ? "Deactivated" : "Active"}
+    </span>
+  );
+}
+
+type HeadAction = { label: string; icon: typeof Eye; run: () => void; danger?: boolean };
+
+/** Three-dot menu. Drawn over the page so a scrolling table cannot clip it. */
+function ActionsMenu({ label, actions }: { label: string; actions: HeadAction[] }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+
+  useEffect(() => {
+    if (!place) return;
+    const close = () => setPlace(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [place]);
+
+  const toggle = () => {
+    if (place || !button.current) return setPlace(null);
+    const box = button.current.getBoundingClientRect();
+    const right = Math.max(8, window.innerWidth - box.right);
+    // Opens upwards when there is no room below the button.
+    const upwards = window.innerHeight - box.bottom < actions.length * 40 + 24;
+    setPlace(upwards ? { bottom: window.innerHeight - box.top + 4, right } : { top: box.bottom + 4, right });
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={!!place}
+        onClick={toggle}
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-surface-hover"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+      {place
+        ? createPortal(
+            <>
+              <div className="fixed inset-0 z-[80]" onClick={() => setPlace(null)} />
+              <div role="menu" style={place} className="fixed z-[81] w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-left shadow-2xl dark:border-slate-700 dark:bg-surface-secondary">
+                {actions.map(({ label: name, icon: Icon, run, danger }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPlace(null);
+                      run();
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold ${danger ? "text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-surface-hover"}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -261,7 +352,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [password, setPassword] = useState(() => randomPassword());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ email: string; password: string; emailSent: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [access, setAccess] = useState<PageAccess>(NO_CHANGES);
 
@@ -271,7 +362,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
     setErr(null);
     try {
       const res = await createHead({ name: name.trim(), email: email.trim(), password, phone: phone.trim() || undefined });
-      setCreated({ email: res.email, password: res.initialPassword });
+      setCreated({ email: res.email, password: res.initialPassword, emailSent: res.emailSent });
       setErr(await applyNewAccountAccess(res.id, access));
       await onCreated();
     } catch (e2) {
@@ -286,7 +377,10 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
       {created ? (
         <div className="space-y-3 text-xs">
           <p className="text-slate-600 dark:text-slate-300">
-            Share these sign-in details with the head. The password is shown only now and is stored hashed.
+            {created.emailSent
+              ? "These sign-in details were emailed to the head."
+              : "The email could not be sent, so share these sign-in details with the head yourself."}{" "}
+            The password is shown only now and is stored hashed.
           </p>
           <div className="rounded-xl border border-slate-200 p-3 font-mono dark:border-slate-700">
             <div>{created.email}</div>
@@ -321,7 +415,7 @@ function CreateHeadModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </label>
           <label className={LABEL}>
             Email
-            <input type="email" className={`${INPUT} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <EmailInput className={`${INPUT} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className={LABEL}>
             Phone (optional)
@@ -389,6 +483,64 @@ function EditHeadModal({ head, onClose, onSaved }: { head: HeadSummary; onClose:
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+function ResetPasswordModal({ head, onClose }: { head: HeadSummary; onClose: () => void }) {
+  const [password, setPassword] = useState(() => randomPassword());
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      await resetHeadPassword(head.id, password);
+      setDone(true);
+    } catch (e2) {
+      setErr(errMsg(e2));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Reset password" subtitle={head.email} onClose={onClose}>
+      {done ? (
+        <div className="space-y-3 text-xs">
+          <p role="status" className="text-slate-600 dark:text-slate-300">
+            Password changed. Give {head.name} the new password. It is shown only now.
+          </p>
+          <div className="rounded-xl border border-slate-200 p-3 font-mono font-bold dark:border-slate-700">{password}</div>
+          <div className="flex justify-end">
+            <button type="button" onClick={onClose} className="rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white hover:bg-blue-700">
+              Done
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-3">
+          <label className={LABEL}>
+            New password
+            <div className="mt-1 flex gap-2">
+              <input className={`${INPUT} font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} minLength={5} maxLength={128} autoComplete="new-password" required />
+              <button type="button" onClick={() => setPassword(randomPassword())} className="shrink-0 rounded-xl border border-slate-200 px-3 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-surface-hover">
+                Generate
+              </button>
+            </div>
+          </label>
+          {err && <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-surface-hover">Cancel</button>
+            <button type="submit" disabled={busy || password.length < 5} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save new password
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }

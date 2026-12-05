@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { updateInstructor, type StoredInstructor } from "@/lib/auth/use-mock-auth";
+import { EmailInput } from "@/components/common/email-input";
 
 interface EditInstructorModalProps {
   isOpen: boolean;
@@ -175,8 +176,7 @@ export function EditInstructorModal({
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-[#2563EB]" /> Email Address *
                 </label>
-                <input
-                  type="email"
+                <EmailInput
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

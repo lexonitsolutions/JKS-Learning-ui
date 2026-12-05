@@ -76,7 +76,7 @@ import {
   saveVideoProgress,
   getClientSessionEmail,
 } from "@/lib/data/enrollments-api";
-import { CertificateModal } from "@/components/common/certificate-modal";
+import { CourseCertificatePreview } from "@/components/dashboard/course-certificate-preview";
 import { InvoiceModal } from "@/components/common/invoice-modal";
 import { getStoredInvoices, createInvoice, type Invoice } from "@/lib/data/invoices-store";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
@@ -4521,20 +4521,9 @@ export default function CourseLearningHubPage({
       )}
 
       {/* VERIFIED PRINTABLE CERTIFICATE MODAL */}
-      <CertificateModal
-        certificate={
-          showCertModal
-            ? {
-                id: `JKS-CERT-2026-${course.slug.toUpperCase().slice(0, 8)}`,
-                studentName,
-                courseTitle: course.title,
-                issuedDate: new Date().toISOString(),
-                grade: "Mastery & Stage Completion (100%)",
-              }
-            : null
-        }
-        onClose={() => setShowCertModal(false)}
-      />
+      {showCertModal && (
+        <CourseCertificatePreview courseSlug={course.slug} studentName={studentName} onClose={() => setShowCertModal(false)} />
+      )}
 
       {/* OFFICIAL COURSE TAX INVOICE MODAL */}
       <InvoiceModal
