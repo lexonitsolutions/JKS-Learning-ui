@@ -187,9 +187,9 @@ function CourseRegistrationContent() {
   }, [authenticatedEmail, authenticatedName, session?.phone]);
 
   // Coupon state
-  const [couponCode, setCouponCode] = useState("ADMISSION10");
-  const [couponApplied, setCouponApplied] = useState(true);
-  const [couponDiscountPercent, setCouponDiscountPercent] = useState<number>(10);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponApplied, setCouponApplied] = useState(false);
+  const [couponDiscountPercent, setCouponDiscountPercent] = useState<number>(0);
   const [isFullDiscount, setIsFullDiscount] = useState<boolean>(false);
   const [couponMessage, setCouponMessage] = useState<string>("");
   const [couponError, setCouponError] = useState<string>("");
@@ -256,7 +256,7 @@ function CourseRegistrationContent() {
         setCouponApplied(false);
         setIsFullDiscount(false);
         setCouponDiscountPercent(0);
-        setCouponError(res.message || "Invalid coupon code. Try ADMISSION10 or JKS100FREE.");
+        setCouponError(res.message || "Invalid coupon code.");
       }
     } catch {
       setCouponApplied(false);
@@ -865,7 +865,7 @@ function CourseRegistrationContent() {
                   type="text"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  placeholder="Enter coupon (e.g. ADMISSION10 or JKS100FREE)"
+                  placeholder="Enter coupon code"
                   className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-input-bg p-2.5 text-xs text-text-heading dark:text-white uppercase font-mono outline-none focus:border-primary-blue"
                 />
                 <button

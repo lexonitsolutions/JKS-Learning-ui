@@ -62,7 +62,6 @@ interface PlatformSettings {
 
   // Certificate Authority
   certAuthorityName: string;
-  certSignatory: string;
   enablePublicVerificationLedger: boolean;
 
   // Notifications
@@ -98,7 +97,6 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   autoGenerateInvoices: true,
 
   certAuthorityName: "JKS Academic Board of Certification",
-  certSignatory: "Dr. K. S. Raman, Academic Director",
   enablePublicVerificationLedger: true,
 
   notifyOnCoursePurchase: true,
@@ -675,13 +673,10 @@ export default function AdminSettingsPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Authorized Signatory</label>
-                        <input
-                          type="text"
-                          value={settings.certSignatory}
-                          onChange={(e) => setSettings({ ...settings, certSignatory: e.target.value })}
-                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700/80 dark:bg-input-bg dark:text-white dark:focus:border-blue-500"
-                        />
+                        <div className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Authorized Signatory</div>
+                        <a href="/admin/certificates" className="mt-1.5 inline-block py-2.5 text-xs font-bold text-primary-blue hover:underline">
+                          Set it on the Certificates page
+                        </a>
                       </div>
                     </div>
                     <label className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 cursor-pointer hover:border-blue-300 dark:border-slate-800 dark:bg-surface-elevated dark:hover:border-blue-500/50 transition-colors">
