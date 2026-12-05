@@ -1031,3 +1031,32 @@ textarea {
   .ss-hero-out, .ss-hero-media, .ss-card-scroll, .ss-bar, .ss-stagger > * { animation: none !important; }
   .ss-stagger.ss-armed > *, .ss-armed .ss-bar { opacity: 1; transform: none; }
 }
+
+/* Sign-in and sign-up entrance: the artwork arrives piece by piece, then the
+   form fields one after another. --auth-delay places a single element;
+   --auth-base shifts a whole staggered group. */
+@keyframes auth-rise {
+  from { opacity: 0; translate: 0 22px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes auth-arch {
+  from { opacity: 0; clip-path: inset(100% 0 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes auth-blink {
+  0%, 94%, 100% { scale: 1 1; }
+  97% { scale: 1 0.1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-arch { animation: auth-arch 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .auth-rise { animation: auth-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--auth-delay, 0s) both; }
+  .auth-stagger > * { animation: auth-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--auth-base, 0s) both; }
+  .auth-stagger > :nth-child(2) { animation-delay: calc(var(--auth-base, 0s) + 0.08s); }
+  .auth-stagger > :nth-child(3) { animation-delay: calc(var(--auth-base, 0s) + 0.16s); }
+  .auth-stagger > :nth-child(4) { animation-delay: calc(var(--auth-base, 0s) + 0.24s); }
+  .auth-stagger > :nth-child(5) { animation-delay: calc(var(--auth-base, 0s) + 0.32s); }
+  .auth-stagger > :nth-child(6) { animation-delay: calc(var(--auth-base, 0s) + 0.4s); }
+  .auth-stagger > :nth-child(n + 7) { animation-delay: calc(var(--auth-base, 0s) + 0.48s); }
+  .auth-blink { animation: auth-blink 5s ease-in-out 3s infinite; transform-box: fill-box; transform-origin: center; }
+}
