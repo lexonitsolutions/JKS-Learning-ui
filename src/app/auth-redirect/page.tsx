@@ -10,16 +10,7 @@ import { apiUrl } from "@/lib/api/base-url";
 import { jksAnalytics } from "@/lib/analytics/jks-analytics";
 import { consumePostLoginTarget } from "@/lib/auth/post-login";
 import { clerkRole, readSessionCookie } from "@/lib/auth/clerk-session";
-import {
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  LogOut,
-  Loader2,
-  ArrowRight,
-} from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle, ArrowRight, Check, Lock, LogOut, RefreshCw } from "lucide-react";
 
 const SESSION_CHANGE_EVENT = "jks-mock-session-change";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
@@ -251,51 +242,47 @@ export default function AuthRedirectPage() {
     "";
   const userName = user?.fullName || user?.firstName || "Student";
 
-  return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 dark:bg-[#0B0F19] p-4 text-slate-900 dark:text-slate-100 selection:bg-blue-600 selection:text-white">
-      {/* Subtle classic gradient aura */}
-      <div className="pointer-events-none absolute inset-0 bg-radial from-blue-500/5 via-transparent to-transparent opacity-80" />
+  // 0: finding the account, 1: setting up the workspace, 2: opening the dashboard.
+  const stage = syncStatus === "success" ? 2 : syncStatus === "syncing" ? 1 : 0;
+  const STEPS = ["Verifying your account", "Setting up your workspace", "Opening your dashboard"];
 
-      {/* Main Authentication Card */}
-      <div className="relative z-10 w-full max-w-[420px] overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111827] p-7 sm:p-8 shadow-xl">
-        {/* Card Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-5">
-          <JksLogo size="sm" href="" imgClassName="h-7 w-auto" />
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Secure Sign-In</span>
-          </div>
+  const outlineButton =
+    "flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 dark:border-slate-700 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800/60";
+
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#F6F9FF] p-4 text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-background dark:text-slate-100">
+      <main
+        aria-busy={syncStatus !== "error"}
+        className="w-full max-w-[400px] rounded-2xl border border-slate-200 bg-white px-6 py-9 text-center shadow-xl shadow-slate-900/5 sm:px-9 dark:border-slate-800 dark:bg-surface-secondary dark:shadow-black/30"
+      >
+        <div className="flex justify-center">
+          <JksLogo size="sm" href="" imgClassName="h-8 w-auto" />
         </div>
 
-        {/* Content Area */}
         {syncStatus === "error" ? (
-          <div className="py-6 text-center space-y-3">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60">
-              <AlertTriangle className="h-6 w-6" />
+          <div className="mt-8">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-              Sync Issue Encountered
+            <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              We couldn&apos;t finish signing you in
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed px-2">
-              {errorMessage || "Unable to establish account synchronization. Please try again."}
+            <p role="alert" className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              {errorMessage || "Something went wrong while setting up your account. Please try again."}
             </p>
 
-            <div className="pt-3 flex flex-col gap-2">
+            <div className="mt-6 space-y-2.5">
               <button
                 type="button"
                 onClick={handleRetry}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-xs font-semibold text-white transition-all shadow-xs cursor-pointer"
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary-fill text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition-colors hover:bg-primary-fill-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 dark:shadow-none"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Retry Connection</span>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Try again
               </button>
-              <button
-                type="button"
-                onClick={handleContinueDirectly}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/30 py-2.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100/50 dark:hover:bg-blue-900/50 transition-all cursor-pointer"
-              >
-                <span>Continue to Dashboard</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+              <button type="button" onClick={handleContinueDirectly} className={outlineButton}>
+                Continue to dashboard
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -303,61 +290,80 @@ export default function AuthRedirectPage() {
                   void performLogout(signOut);
                   window.location.replace("/login");
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 py-2.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                className="inline-flex cursor-pointer items-center gap-1.5 pt-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Return to Sign In</span>
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Back to sign in
               </button>
             </div>
           </div>
         ) : (
-          <div className="py-8 text-center space-y-4">
-            <div className="relative mx-auto flex h-14 w-14 items-center justify-center">
-              {syncStatus === "success" ? (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-              ) : (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
-                  <Loader2 className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" />
-                </div>
-              )}
+          <div className="mt-8">
+            <div className="relative mx-auto h-14 w-14" aria-hidden="true">
+              <svg viewBox="0 0 48 48" className="h-14 w-14 motion-safe:animate-spin" fill="none" strokeWidth="4">
+                <circle cx="24" cy="24" r="20" className="stroke-blue-100 dark:stroke-slate-700" />
+                <path d="M44 24A20 20 0 0 0 24 4" strokeLinecap="round" className="stroke-primary-fill" />
+              </svg>
             </div>
 
-            <div className="space-y-1">
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                {syncStatus === "success" ? "Authentication Confirmed" : "Signing you in"}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {syncStatus === "success"
-                  ? "Setting up your student workspace..."
-                  : "Connecting your account securely..."}
-              </p>
-            </div>
+            <h1 className="mt-5 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {stage === 2 ? "You're signed in" : "Signing you in"}
+            </h1>
+            <p className="mt-1.5 break-all text-sm text-slate-500 dark:text-slate-400">
+              {userEmail ? `Continuing as ${userEmail}` : "Connecting your account securely"}
+            </p>
 
-            {/* Escape link if connection takes time — safely sets real session before redirect */}
-            {showFallback && syncStatus !== "success" && (
-              <div className="pt-2 text-xs text-slate-400 dark:text-slate-500">
+            <ol className="mx-auto mt-7 max-w-[260px] space-y-3 text-left" aria-label="Progress">
+              {STEPS.map((label, i) => {
+                const done = i < stage;
+                const current = i === stage;
+                return (
+                  <li key={label} aria-current={current ? "step" : undefined} className="flex items-center gap-3 text-sm">
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
+                        done
+                          ? "border-emerald-500 bg-emerald-500 text-white"
+                          : current
+                            ? "border-primary-fill text-primary-ink"
+                            : "border-slate-300 text-slate-400 dark:border-slate-700 dark:text-slate-500"
+                      }`}
+                    >
+                      {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
+                    </span>
+                    <span
+                      className={
+                        done || current
+                          ? "font-semibold text-slate-800 dark:text-slate-100"
+                          : "text-slate-400 dark:text-slate-500"
+                      }
+                    >
+                      {label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {showFallback && stage < 2 && (
+              <p className="mt-7 text-xs text-slate-400 dark:text-slate-500">
                 Taking longer than usual?{" "}
                 <button
                   type="button"
                   onClick={handleContinueDirectly}
-                  className="font-semibold text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
+                  className="cursor-pointer font-semibold text-primary-ink underline underline-offset-2 hover:opacity-80"
                 >
-                  Continue to Dashboard
+                  Continue to dashboard
                 </button>
-              </div>
+              </p>
             )}
           </div>
         )}
 
-        {/* Card Footer */}
-        <div className="border-t border-slate-100 dark:border-slate-800/80 pt-4 text-center">
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            JKS Learning · Enterprise IT Training & Certification
-          </p>
-        </div>
-      </div>
+        <p className="mt-8 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-5 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Secure sign-in &middot; JKS Learning
+        </p>
+      </main>
 
       {/* Professional Student Phone Onboarding Modal */}
       {showPhoneModal && (
