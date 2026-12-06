@@ -94,6 +94,29 @@ async function publicGet<T>(path: string, init?: RequestInit): Promise<T | null>
 
 const REVALIDATE = { next: { revalidate: 60 } } as RequestInit;
 
+// ── Homepage numbers ─────────────────────────────────────────────────────────
+
+export interface TrustStat {
+  label: string;
+  value: number;
+  prefix: string;
+  suffix: string;
+}
+
+/** Shown until an administrator saves their own (kept in step with the API). */
+export const DEFAULT_TRUST_STATS: TrustStat[] = [
+  { label: "Learners trained", value: 8000, prefix: "", suffix: "+" },
+  { label: "Course completion rate", value: 87, prefix: "", suffix: "%" },
+  { label: "AI mock interviews run", value: 22000, prefix: "", suffix: "+" },
+  { label: "Avg. score improvement", value: 34, prefix: "+", suffix: "%" },
+];
+
+/** The numbers under the homepage hero; the defaults if the API cannot be reached. */
+export async function fetchTrustStats(): Promise<TrustStat[]> {
+  const res = await publicGet<{ stats: TrustStat[] }>("/success-stories/stats", { cache: "no-store" });
+  return Array.isArray(res?.stats) && res.stats.length === DEFAULT_TRUST_STATS.length ? res.stats : DEFAULT_TRUST_STATS;
+}
+
 export const fetchFeaturedStory = () => publicGet<PublicStory | null>("/success-stories/featured", REVALIDATE);
 export const fetchStoryFacets = () => publicGet<StoryFacets>("/success-stories/facets", REVALIDATE);
 export const fetchStoriesPage = (f: StoryFilters & { page?: number; pageSize?: number }) =>
@@ -154,6 +177,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return (await res.json()) as T;
 }
+
+export const adminGetTrustStats = () => request<{ stats: TrustStat[] }>("/admin/success-stories/stats");
+export const adminSaveTrustStats = (stats: TrustStat[]) =>
+  request<{ stats: TrustStat[] }>("/admin/success-stories/stats", { method: "PUT", body: JSON.stringify({ stats }) });
+export const adminResetTrustStats = () =>
+  request<{ stats: TrustStat[] }>("/admin/success-stories/stats", { method: "DELETE" });
 
 export const adminListStories = (p: { q?: string; status?: StoryStatus; page?: number }) =>
   request<StoriesPage<AdminStory> & { counts: { DRAFT: number; PUBLISHED: number; ALL: number } }>(

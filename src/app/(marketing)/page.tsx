@@ -13,16 +13,10 @@ import { MagneticButton } from "@/components/interactions/magnetic-button";
 import { MockHeadingCharacter } from "@/components/marketing/mock-heading-character";
 import { Reveal } from "@/lib/motion/reveal";
 import { fetchDbCourses } from "@/lib/data/courses";
+import { fetchTrustStats } from "@/lib/data/success-stories-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-const TRUST_STATS = [
-  { label: "Learners trained", target: 8000, suffix: "+" },
-  { label: "Course completion rate", target: 87, suffix: "%" },
-  { label: "AI mock interviews run", target: 22000, suffix: "+" },
-  { label: "Avg. score improvement", target: 34, prefix: "+", suffix: "%" },
-];
 
 const WHY_JKS = [
   {
@@ -55,7 +49,7 @@ const SAMPLE_SCORES: [string, number][] = [
 ];
 
 export default async function HomePage() {
-  const courses = await fetchDbCourses();
+  const [courses, trustStats] = await Promise.all([fetchDbCourses(), fetchTrustStats()]);
 
   return (
     <>
@@ -67,10 +61,10 @@ export default async function HomePage() {
           variant="stagger"
           className="mx-auto grid max-w-[1280px] grid-cols-2 gap-8 px-6 py-12 lg:grid-cols-4 lg:px-16"
         >
-          {TRUST_STATS.map((stat) => (
+          {trustStats.map((stat) => (
             <div key={stat.label} className="text-center">
               <div className="text-h1 text-primary-blue">
-                <CountUpStat target={stat.target} prefix={stat.prefix} suffix={stat.suffix} />
+                <CountUpStat target={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
               </div>
               <div className="mt-1 text-body-sm text-text-body">{stat.label}</div>
             </div>
