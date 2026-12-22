@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { PAGE_HEIGHT, PAGE_MARGIN, planPages, type PageSlice } from "./resume-pages";
 
 export interface PdfExportOptions {
   orientation?: "portrait" | "landscape";
@@ -8,6 +9,82 @@ export interface PdfExportOptions {
   scale?: number;
   filename?: string;
   singlePageFit?: boolean;
+  /** "resume": continue on more pages, never cutting through a line or a bullet point. */
+  pageBreaks?: "resume";
+}
+
+interface ExtractedLink {
+  url: string;
+  relX: number;
+  relY: number;
+  relW: number;
+  relH: number;
+}
+interface ExtractedText {
+  text: string;
+  relX: number;
+  relY: number;
+  fontSizePt: number;
+}
+
+/** Positions of the links and text inside an element, as fractions of its size. */
+function readLinksAndText(element: HTMLElement): { links: ExtractedLink[]; texts: ExtractedText[] } {
+  const doc = element.ownerDocument;
+  const view = doc.defaultView ?? window;
+  // Extract all clickable hyperlinks from the element for real PDF link annotations
+  const extractedLinks: ExtractedLink[] = [];
+  const elRect = element.getBoundingClientRect();
+  const aTags = Array.from(element.querySelectorAll<HTMLAnchorElement>("a[href]"));
+
+  aTags.forEach((a) => {
+    const href = a.getAttribute("href") || a.href;
+    if (!href || href === "#" || href.startsWith("javascript:")) return;
+    const rect = a.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || elRect.width <= 0 || elRect.height <= 0) return;
+
+    extractedLinks.push({
+      url: href,
+      relX: (rect.left - elRect.left) / elRect.width,
+      relY: (rect.top - elRect.top) / elRect.height,
+      relW: rect.width / elRect.width,
+      relH: rect.height / elRect.height,
+    });
+  });
+
+  // Extract text nodes for ATS searchable & selectable text layer
+  const extractedTexts: ExtractedText[] = [];
+  {
+    try {
+      const walker = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node) {
+        const text = node.textContent?.trim();
+        if (text && node.parentElement) {
+          const parent = node.parentElement;
+          const computed = view.getComputedStyle(parent);
+          if (computed.display !== "none" && computed.visibility !== "hidden") {
+            const range = doc.createRange();
+            range.selectNode(node);
+            const rect = range.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0 && elRect.width > 0 && elRect.height > 0) {
+              const fontSizePx = parseFloat(computed.fontSize) || 11;
+              const fontSizePt = Math.max(6, Math.min(22, fontSizePx * 0.75));
+              extractedTexts.push({
+                text,
+                relX: (rect.left - elRect.left) / elRect.width,
+                relY: (rect.top - elRect.top + rect.height * 0.78) / elRect.height,
+                fontSizePt,
+              });
+            }
+          }
+        }
+        node = walker.nextNode();
+      }
+    } catch {
+      // non-fatal
+    }
+  }
+  return { links: extractedLinks, texts: extractedTexts };
 }
 
 /**
@@ -107,6 +184,18 @@ export async function downloadElementAsPdf(
     try {
       await (document as any).fonts.ready;
     } catch {}
+  }
+
+  // Measured in the copy that is drawn: on a phone the page itself is laid out differently.
+  let captured: ReturnType<typeof readLinksAndText> | null = null;
+  let pages: PageSlice[] = [];
+  // html2canvas finds the text baseline with a small inline image. The site's
+  // "img { display: block }" breaks that and every line is drawn too low, away
+  // from its bullet and across the page cut.
+  const baselineFix = options?.pageBreaks === "resume" ? document.createElement("style") : null;
+  if (baselineFix) {
+    baselineFix.textContent = 'body > div[style*="visibility: hidden"] > img { display: inline !important; }';
+    document.head.appendChild(baselineFix);
   }
 
   try {
@@ -247,6 +336,9 @@ export async function downloadElementAsPdf(
           if (!clonedChild.className.includes("border-t-")) {
             clonedChild.style.borderTop = "none";
           }
+          // The resume's own bar colour, over the grey rule for ordinary borders.
+          const barColor = clonedChild.style.borderTopColor;
+          if (options?.pageBreaks && barColor) clonedChild.style.setProperty("border-top-color", barColor, "important");
         }
 
         // 4. Intercept clonedDoc.defaultView.getComputedStyle to translate any remaining lab/oklch colors
@@ -279,75 +371,15 @@ export async function downloadElementAsPdf(
         } catch {
           // ignore
         }
+
+        if (options?.pageBreaks === "resume") {
+          pages = planPages(clonedElement);
+          captured = readLinksAndText(clonedElement);
+        }
       },
     });
 
-    // Extract all clickable hyperlinks from the element for real PDF link annotations
-    interface ExtractedLink {
-      url: string;
-      relX: number;
-      relY: number;
-      relW: number;
-      relH: number;
-    }
-    const extractedLinks: ExtractedLink[] = [];
-    const elRect = element.getBoundingClientRect();
-    const aTags = Array.from(element.querySelectorAll<HTMLAnchorElement>("a[href]"));
-
-    aTags.forEach((a) => {
-      const href = a.getAttribute("href") || a.href;
-      if (!href || href === "#" || href.startsWith("javascript:")) return;
-      const rect = a.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0 || elRect.width <= 0 || elRect.height <= 0) return;
-
-      extractedLinks.push({
-        url: href,
-        relX: (rect.left - elRect.left) / elRect.width,
-        relY: (rect.top - elRect.top) / elRect.height,
-        relW: rect.width / elRect.width,
-        relH: rect.height / elRect.height,
-      });
-    });
-
-    // Extract text nodes for ATS searchable & selectable text layer
-    interface ExtractedText {
-      text: string;
-      relX: number;
-      relY: number;
-      fontSizePt: number;
-    }
-    const extractedTexts: ExtractedText[] = [];
-    if (typeof document !== "undefined") {
-      try {
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node) {
-          const text = node.textContent?.trim();
-          if (text && node.parentElement) {
-            const parent = node.parentElement;
-            const computed = window.getComputedStyle(parent);
-            if (computed.display !== "none" && computed.visibility !== "hidden") {
-              const range = document.createRange();
-              range.selectNode(node);
-              const rect = range.getBoundingClientRect();
-              if (rect.width > 0 && rect.height > 0 && elRect.width > 0 && elRect.height > 0) {
-                const fontSizePx = parseFloat(computed.fontSize) || 11;
-                const fontSizePt = Math.max(6, Math.min(22, fontSizePx * 0.75));
-                extractedTexts.push({
-                  text,
-                  relX: (rect.left - elRect.left) / elRect.width,
-                  relY: (rect.top - elRect.top + rect.height * 0.78) / elRect.height,
-                  fontSizePt,
-                });
-              }
-            }
-          }
-          node = walker.nextNode();
-        }
-      } catch {
-        // non-fatal
-      }
-    }
+    const { links: extractedLinks, texts: extractedTexts } = captured ?? readLinksAndText(element);
 
     let imgData: string;
     try {
@@ -375,7 +407,42 @@ export async function downloadElementAsPdf(
     // Single-page fit check: if singlePageFit option is requested (default for resumes) or naturally fits
     const shouldFitSinglePage = options?.singlePageFit ?? true;
 
-    if (shouldFitSinglePage || naturalImgHeight <= printableHeight * 1.05) {
+    if (pages.length > 1) {
+      // One image per page, cut where planPages found a clean gap.
+      const px = canvas.width / element.offsetWidth;
+      const mm = pdfWidth / element.offsetWidth;
+      const sheetHeight = canvas.height / px;
+      pages.forEach(({ start, end }, page) => {
+        if (page > 0) pdf.addPage();
+        const top = page > 0 ? PAGE_MARGIN : 0;
+        const height = Math.min(end, sheetHeight) - start;
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = Math.max(1, Math.round(height * px));
+        const ctx = slice.getContext("2d");
+        if (!ctx) throw new Error("Could not draw the page.");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, slice.width, slice.height);
+        ctx.drawImage(canvas, 0, Math.round(start * px), slice.width, slice.height, 0, 0, slice.width, slice.height);
+        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", 0, top * mm, pdfWidth, height * mm, undefined, "FAST");
+
+        const onPage = (relY: number) => relY * sheetHeight >= start && relY * sheetHeight < end;
+        const pageY = (relY: number) => (relY * sheetHeight - start + top) * mm;
+        extractedLinks.filter((l) => onPage(l.relY)).forEach((l) => {
+          pdf.link(l.relX * pdfWidth, pageY(l.relY), l.relW * pdfWidth, l.relH * sheetHeight * mm, { url: l.url });
+        });
+        pdf.setFont("helvetica", "normal");
+        extractedTexts.filter((t) => onPage(t.relY)).forEach((t) => {
+          pdf.setFontSize(t.fontSizePt);
+          pdf.text(t.text, t.relX * pdfWidth, pageY(t.relY), { renderingMode: "invisible" });
+        });
+        if (page > 0) {
+          pdf.setFontSize(8);
+          pdf.setTextColor(120, 130, 145);
+          pdf.text(`Page ${page + 1} of ${pages.length}`, pdfWidth / 2, (PAGE_HEIGHT - 14) * mm, { align: "center" });
+        }
+      });
+    } else if (shouldFitSinglePage || options?.pageBreaks === "resume" || naturalImgHeight <= printableHeight * 1.05) {
       // 1-page document: scale proportionally so full content fits on ONE single page
       const fitScale = Math.min(1, printableHeight / naturalImgHeight);
       const renderWidth = printableWidth * fitScale;
@@ -491,6 +558,7 @@ export async function downloadElementAsPdf(
       URL.revokeObjectURL(blobUrl);
     }, 2000);
   } finally {
+    baselineFix?.remove();
     if (typeof window !== "undefined" && originalHostGetComputedStyle) {
       window.getComputedStyle = originalHostGetComputedStyle;
     }

@@ -288,6 +288,12 @@ export function TravelConnectSignIn({ mode }: { mode: AuthMode }) {
                 </div>
               )}
 
+              {searchParams?.get("expired") === "1" && !isBlocked && !isAuthenticated && (
+                <p role="status" className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                  You were signed out because you have been away for a while. Sign in again to continue.
+                </p>
+              )}
+
               {!isVerifyingEmail && (
                 <div className={cn("text-center", mode === "register" ? "mb-6" : "mb-8")}>
                   {mode === "register" && <Steps current={1} />}
