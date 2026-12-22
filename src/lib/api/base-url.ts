@@ -144,6 +144,18 @@ async function getClerkToken(forceRefresh = false): Promise<string | null> {
   }
 }
 
+/** Fired when the sign-in has ended and cannot be renewed. */
+export const SESSION_EXPIRED_EVENT = "jks-session-expired";
+let sessionExpired = false;
+export const isSessionExpired = () => sessionExpired;
+
+/** True while Google sign-in may still answer, so its session is not ended early. */
+function clerkMayBeSignedIn(): boolean {
+  const clerk = (window as any).Clerk;
+  if (clerk?.session) return true;
+  return !clerk?.loaded && /(?:^|; )__client_uat=(?!0(?:;|$))[^;]+/.test(document.cookie);
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshAuthSession(): Promise<boolean> {
@@ -174,10 +186,17 @@ async function refreshAuthSession(): Promise<boolean> {
           setStoredAccessToken(data.accessToken);
         }
         setStoredRefreshToken(data?.refreshToken);
+        sessionExpired = false;
         return true;
       }
       // Refresh token is dead: drop stale tokens so we stop sending them.
-      if (res.status === 401) setStoredAccessToken(null);
+      if (res.status === 401) {
+        setStoredAccessToken(null);
+        if (!clerkMayBeSignedIn()) {
+          sessionExpired = true;
+          window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+        }
+      }
       return false;
     } catch {
       return false;

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { getMyDay, type WorkQueue } from "@/lib/api/staff-work-api";
 import { useAccess } from "@/lib/access/use-access";
-import { BTN, BTN_GHOST, CARD, ContactButtons, MUTED, Page, Status, useLoad } from "@/components/staff/ui";
-import { LeadStatusManagerButton, LeadStatusSelect } from "@/components/crm/lead-status";
+import { BTN, BTN_GHOST, CARD, MUTED, Page, Status, useLoad } from "@/components/staff/ui";
+import { LeadStatusManagerButton } from "@/components/crm/lead-status";
+import { WorkQueueCard } from "@/components/staff/work-queue-card";
 
 const GROUPS: { key: WorkQueue["group"]; name: string }[] = [
   { key: "LEADS", name: "My leads" },
@@ -16,49 +16,6 @@ const GROUPS: { key: WorkQueue["group"]; name: string }[] = [
   { key: "CONTENT", name: "Content and jobs" },
 ];
 const RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const;
-const TONE: Record<WorkQueue["priority"], string> = {
-  HIGH: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-  MEDIUM: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
-  LOW: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
-};
-
-function Queue({ q }: { q: WorkQueue }) {
-  const [open, setOpen] = useState(false);
-  // Status changes are shown at once; the next refresh re-sorts the queues.
-  const [changed, setChanged] = useState<Record<string, NonNullable<WorkQueue["items"][number]["lead"]>>>({});
-  return (
-    <section className={CARD}>
-      <button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="text-sm font-black text-slate-900 dark:text-white">{q.label}</span>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-black ${TONE[q.priority]}`}>{q.count}</span>
-      </button>
-      {open ? (
-        <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-          {q.items.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <div className="min-w-0">
-                <Link href={i.href} className="text-xs font-bold text-slate-900 hover:underline dark:text-white">{i.title}</Link>
-                <p className={`text-[11px] ${MUTED}`}>{i.detail}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {i.lead ? (
-                  <LeadStatusSelect
-                    leadId={i.id}
-                    status={(changed[i.id] ?? i.lead).status}
-                    statusOptionId={(changed[i.id] ?? i.lead).statusOptionId}
-                    onChanged={(next) => setChanged((c) => ({ ...c, [i.id]: next }))}
-                  />
-                ) : null}
-                {i.phone ? <ContactButtons phone={i.phone} name={i.title} about={i.detail.split(" · ")[0]} /> : null}
-              </div>
-            </li>
-          ))}
-          {q.count > q.items.length ? <li className={`pt-2 text-[11px] ${MUTED}`}>Showing the first {q.items.length} of {q.count}.</li> : null}
-        </ul>
-      ) : null}
-    </section>
-  );
-}
 
 export default function StaffMyDayPage() {
   const { allows } = useAccess();
@@ -124,7 +81,7 @@ export default function StaffMyDayPage() {
                   {g.key === "LEADS" ? <LeadStatusManagerButton /> : null}
                 </div>
                 <div className="grid items-start gap-3 lg:grid-cols-2">
-                  {queues.map((q) => <Queue key={q.key} q={q} />)}
+                  {queues.map((q) => <WorkQueueCard key={q.key} q={q} onChanged={reload} />)}
                 </div>
               </div>
             );

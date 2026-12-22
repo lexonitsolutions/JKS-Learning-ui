@@ -405,6 +405,10 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
   // Directly Publish Quiz
   async function publishDirectly() {
     if (!questions?.length || !title.trim() || publishing) return;
+    if (!quizCourseId(courses, courseTitle)) {
+      setError("Choose one of your courses before publishing. Only its students will see the quiz.");
+      return;
+    }
     setPublishing(true);
     setError(null);
     try {
