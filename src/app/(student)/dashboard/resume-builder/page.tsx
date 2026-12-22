@@ -40,8 +40,13 @@ import { fetchStudentEnrollments } from "@/lib/data/enrollments-api";
 import { downloadElementAsPdf } from "@/lib/utils/pdf-download";
 import { apiFetch } from "@/lib/api/base-url";
 import { ResumeImportModal } from "@/components/resume/resume-import-modal";
+import { SAMPLE_RESUME_DATA, fillFrom, hasSampleDetails, removeSampleDetails } from "@/lib/utils/resume-sample";
 import { syncResumeProfile, type ResumeContent } from "@/lib/data/resume-import-api";
 import { AiResumeAssistant } from "@/components/resume/ai-resume-assistant";
+import { PointsField } from "@/components/resume/points-field";
+import { useAccountResume } from "@/components/resume/use-account-resume";
+import { forgetOldBrowserResume, readOldBrowserResume, type StoredResume } from "@/lib/data/resume-store-api";
+import { planPages } from "@/lib/utils/resume-pages";
 
 export function extractLinkedInHandle(rawUrl: string): string {
   if (!rawUrl) return "";
@@ -153,6 +158,8 @@ interface ResumeData {
     github: string;
     portfolio: string;
     summary: string;
+    /** "4+ years" */
+    totalExperience?: string;
   };
   skills: {
     languages: string;
@@ -193,104 +200,44 @@ export const SECTION_DISPLAY_NAMES: Record<ResumeSectionId, string> = {
   certifications: "Verified Credentials",
 };
 
-const SECTION_ORDER_STORAGE_KEY = "jks_resume_section_order_v2";
+type TemplateId = "modern" | "minimalist" | "executive";
 
-const SAMPLE_RESUME_DATA: ResumeData = {
+const EMPTY_RESUME: ResumeData = {
   personal: {
-    fullName: "Alex Rivera",
-    headline: "Full Stack Software Engineer | Cloud & Distributed Systems",
-    email: "alex.rivera@example.com",
-    phone: "+91 98765 43210",
-    location: "Bengaluru, India",
-    linkedin: "linkedin.com/in/alex-rivera-tech",
-    github: "github.com/alexrivera-dev",
-    portfolio: "alexrivera.dev",
-    summary:
-      "Results-driven Software Engineer with expertise in building scalable microservices (Java 21, Spring Boot 3, Node.js) and responsive high-traffic web applications (React 19, Next.js). Proven track record in optimizing database latencies by 38% and automating CI/CD pipelines across AWS cloud infrastructure. Certified JKS Learning Graduate.",
+    fullName: "",
+    headline: "",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    github: "",
+    portfolio: "",
+    summary: "",
+    totalExperience: "",
   },
-  skills: {
-    languages: "Java 21, TypeScript, JavaScript (ES6+), SQL, Python, Go",
-    frameworks: "Spring Boot 3, Spring Cloud, React 19, Next.js, Node.js, Express, Tailwind CSS",
-    databases: "PostgreSQL, MongoDB, Redis, Prisma, Hibernate / JPA",
-    cloudDevOps: "AWS (S3, ECS, Lambda), Docker, Kubernetes, GitHub Actions, Kafka",
-    coreCS: "Data Structures & Algorithms, Distributed System Design, RESTful APIs, Microservices",
-  },
-  experiences: [
-    {
-      id: "exp-1",
-      role: "Full Stack Engineer",
-      company: "Apex Cloud Solutions",
-      location: "Bengaluru, India",
-      startDate: "Jul 2024",
-      endDate: "Present",
-      points: [
-        "Architected and deployed 6 RESTful microservices with automated Docker & GitHub Actions CI/CD pipelines.",
-        "Reduced database query latency by 38% through Redis distributed caching and indexed query optimization.",
-        "Integrated real-time WebSocket communication and secure OAuth2/JWT token authentication across client apps.",
-      ],
-    },
-    {
-      id: "exp-2",
-      role: "Software Engineering Intern",
-      company: "ZetaTech Labs",
-      location: "Hyderabad, India",
-      startDate: "Jan 2024",
-      endDate: "Jun 2024",
-      points: [
-        "Developed reusable React components and client state stores that reduced frontend bundle load times by 25%.",
-        "Collaborated in Agile sprints to resolve 40+ bug tickets and implement automated Jest unit test coverage.",
-      ],
-    },
-  ],
-  projects: [
-    {
-      id: "proj-1",
-      title: "Fintech Settlement & High-Frequency Ledger",
-      techStack: "Java 21, Spring Cloud, Kafka, PostgreSQL, Docker, AWS",
-      liveUrl: "github.com/alexrivera/fintech-ledger",
-      points: [
-        "Implemented distributed saga orchestration for multi-currency transactions with zero duplicate charge states.",
-        "Benchmarked under Apache JMeter: Sustained 5,000+ TPS with sub-65ms p99 response times.",
-      ],
-    },
-    {
-      id: "proj-2",
-      title: "AI Technical Mock Interview & Scoring Engine",
-      techStack: "Next.js 15, TypeScript, Tailwind CSS, OpenAI API, PostgreSQL",
-      liveUrl: "github.com/alexrivera/ai-readiness-engine",
-      points: [
-        "Constructed 5-axis adaptive candidate evaluation dashboards with automated score benchmark reports.",
-        "Engineered real-time speech-to-text evaluation and personalized learning track recommendation algorithms.",
-      ],
-    },
-  ],
-  educations: [
-    {
-      id: "edu-1",
-      degree: "B.Tech in Computer Science & Engineering",
-      institution: "National Institute of Technology",
-      location: "Karnataka, India",
-      year: "2020 - 2024",
-      score: "8.92 CGPA",
-    },
-  ],
-  certifications: [
-    {
-      id: "cert-1",
-      title: "Full Stack Software Engineering Specialization",
-      issuer: "JKS Learning (Verified ID: JKS-CERT-2026-9042)",
-      year: "2025",
-    },
-    {
-      id: "cert-2",
-      title: "AWS Certified Solutions Architect – Associate",
-      issuer: "Amazon Web Services",
-      year: "2025",
-    },
-  ],
+  skills: { languages: "", frameworks: "", databases: "", cloudDevOps: "", coreCS: "" },
+  experiences: [],
+  projects: [],
+  educations: [],
+  certifications: [],
 };
 
-const STORAGE_KEY = "jks_student_resume_v2";
+/** The student's own details: no example data, plus what they had before loading it. */
+function ownDetails(d: ResumeData, own: ResumeData | null): ResumeData {
+  return hasSampleDetails(d) ? fillFrom(removeSampleDetails(d), own) : d;
+}
+
+/** Every section once: the student's order first, then any that are missing. */
+const fullOrder = (order: string[]): ResumeSectionId[] => [
+  ...DEFAULT_SECTION_ORDER.filter((s) => order.includes(s)).sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+  ...DEFAULT_SECTION_ORDER.filter((s) => !order.includes(s)),
+];
+
+/** "4+ years" reads as "4+ years of experience" on the resume. */
+const experienceLine = (value?: string) => {
+  const v = (value ?? "").trim();
+  return !v || /exp/i.test(v) ? v : `${v} of experience`;
+};
 
 /** The builder's data without its client-side item ids (what the API understands). */
 function toContent(d: ResumeData): ResumeContent {
@@ -330,9 +277,8 @@ export default function ResumeBuilderPage() {
   const { user: clerkUser } = useUser();
   const mockSession = useMockSession();
 
-  const [template, setTemplate] = useState<"modern" | "minimalist" | "executive">("modern");
+  const [template, setTemplateState] = useState<TemplateId>("modern");
   const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
   // Zoom settings: support custom percentage (e.g. 70%, 100%, 85%) and fit mode
   const [zoomPercent, setZoomPercent] = useState<number>(100);
   const [zoomInputVal, setZoomInputVal] = useState<string>("100");
@@ -342,6 +288,8 @@ export default function ResumeBuilderPage() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState<number>(0.72);
   const [sheetHeight, setSheetHeight] = useState<number>(1123);
+  /** Where each further page begins, in sheet pixels. */
+  const [pageStarts, setPageStarts] = useState<number[]>([]);
   const activeScale = isFitMode ? fitScale : Math.min(2.0, Math.max(0.3, zoomPercent / 100));
 
   // Section collapse states for clean mobile/desktop accordion
@@ -359,49 +307,63 @@ export default function ResumeBuilderPage() {
   };
 
   // Main Resume State
-  const [resumeData, setResumeData] = useState<ResumeData>({
-    personal: {
-      fullName: "",
-      headline: "",
-      email: "",
-      phone: "",
-      location: "",
-      linkedin: "",
-      github: "",
-      portfolio: "",
-      summary: "",
-    },
-    skills: {
-      languages: "",
-      frameworks: "",
-      databases: "",
-      cloudDevOps: "",
-      coreCS: "",
-    },
-    experiences: [],
-    projects: [],
-    educations: [],
-    certifications: [],
-  });
+  const [resumeData, setResumeData] = useState<ResumeData>(EMPTY_RESUME);
 
   const [sectionOrder, setSectionOrder] = useState<ResumeSectionId[]>(DEFAULT_SECTION_ORDER);
 
-  // Load saved section order from localStorage
-  useEffect(() => {
-    try {
-      const savedOrder = localStorage.getItem(SECTION_ORDER_STORAGE_KEY);
-      if (savedOrder) {
-        const parsed = JSON.parse(savedOrder);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.filter((s: any) => DEFAULT_SECTION_ORDER.includes(s));
-          DEFAULT_SECTION_ORDER.forEach((s) => {
-            if (!valid.includes(s)) valid.push(s);
-          });
-          setSectionOrder(valid);
-        }
-      }
-    } catch {}
+  // Always the latest values, for saving from callbacks.
+  const layoutRef = useRef<{ template: TemplateId; sectionOrder: ResumeSectionId[] }>({
+    template: "modern",
+    sectionOrder: DEFAULT_SECTION_ORDER,
+  });
+  /** The student's own resume, kept while the example is on screen. */
+  const ownRef = useRef<ResumeData | null>(null);
+  const resumeRef = useRef<ResumeData>(resumeData);
+
+  const showStored = useCallback((stored: StoredResume) => {
+    const next = fromContent(EMPTY_RESUME, stored.resume);
+    const layout = {
+      template: (["modern", "minimalist", "executive"].includes(stored.template) ? stored.template : "modern") as TemplateId,
+      sectionOrder: fullOrder(stored.sectionOrder),
+    };
+    layoutRef.current = layout;
+    resumeRef.current = next;
+    ownRef.current = next;
+    setResumeData(next);
+    setTemplateState(layout.template);
+    setSectionOrder(layout.sectionOrder);
   }, []);
+  const { status: saveStatus, load: loadAccountResume, queue: queueSave, discard: discardSave } = useAccountResume(
+    useCallback(
+      (stored: StoredResume) => {
+        if (!hasSampleDetails(resumeRef.current)) showStored(stored);
+      },
+      [showStored],
+    ),
+  );
+
+  /** Saves to the student's account. The example is never saved. */
+  const saveToAccount = useCallback(
+    (data: ResumeData) => {
+      resumeRef.current = data;
+      if (hasSampleDetails(data)) {
+        discardSave();
+        return;
+      }
+      ownRef.current = data;
+      queueSave({ resume: toContent(data), ...layoutRef.current });
+    },
+    [queueSave, discardSave],
+  );
+
+  const changeLayout = (change: Partial<{ template: TemplateId; sectionOrder: ResumeSectionId[] }>) => {
+    layoutRef.current = { ...layoutRef.current, ...change };
+    setTemplateState(layoutRef.current.template);
+    setSectionOrder(layoutRef.current.sectionOrder);
+    // Also while the example is shown: the choice belongs to the student's own resume.
+    const own = hasSampleDetails(resumeRef.current) ? ownRef.current : resumeRef.current;
+    if (own) queueSave({ resume: toContent(own), ...layoutRef.current });
+  };
 
   const moveSection = (idx: number, direction: -1 | 1) => {
     const targetIdx = idx + direction;
@@ -409,18 +371,10 @@ export default function ResumeBuilderPage() {
     const next = [...sectionOrder];
     const [item] = next.splice(idx, 1);
     next.splice(targetIdx, 0, item);
-    setSectionOrder(next);
-    try {
-      localStorage.setItem(SECTION_ORDER_STORAGE_KEY, JSON.stringify(next));
-    } catch {}
+    changeLayout({ sectionOrder: next });
   };
 
-  const handleResetSectionOrder = () => {
-    setSectionOrder(DEFAULT_SECTION_ORDER);
-    try {
-      localStorage.setItem(SECTION_ORDER_STORAGE_KEY, JSON.stringify(DEFAULT_SECTION_ORDER));
-    } catch {}
-  };
+  const handleResetSectionOrder = () => changeLayout({ sectionOrder: DEFAULT_SECTION_ORDER });
 
   // Dynamically compute the exact fit scale factor so A4 (794px) fits seamlessly
   // without any clipping, horizontal scrollbars, or shaking in "fit" mode
@@ -449,6 +403,10 @@ export default function ResumeBuilderPage() {
           lastHeightRef.current = actualH;
           setSheetHeight(actualH);
         }
+        const starts = planPages(sheetRef.current)
+          .slice(1)
+          .map((p) => Math.round(p.start));
+        setPageStarts((prev) => (prev.join() === starts.join() ? prev : starts));
       }
     };
 
@@ -483,84 +441,113 @@ export default function ResumeBuilderPage() {
   }, [resumeData, template, sectionOrder, mobileTab]);
 
   // Keeps the latest resume available to callbacks without re-creating them on every keystroke.
-  const resumeRef = useRef<ResumeData>(resumeData);
   useEffect(() => {
     resumeRef.current = resumeData;
   });
 
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
   // Sync from the student's real account: name, email, phone, issued certificates,
   // approved course completions and declared technologies. Nothing is guessed or
-  // made up, and anything already on the resume is kept as it is.
-  const handleAutoFillFromProfile = useCallback(async () => {
-    const realName = clerkUser?.fullName || mockSession?.name || "";
-    const realEmail = clerkUser?.primaryEmailAddress?.emailAddress || mockSession?.email || "";
-    const realPhone = clerkUser?.primaryPhoneNumber?.phoneNumber || (mockSession as any)?.phone || "";
-
-    let merged: ResumeContent | null = null;
+  // made up. The student's own details are kept; the example's are removed.
+  const handleAutoFillFromProfile = useCallback(async (): Promise<{ next: ResumeData; error: string | null }> => {
+    const own = ownDetails(resumeRef.current, ownRef.current);
+    let next: ResumeData;
+    let error: string | null = null;
     try {
-      merged = (await syncResumeProfile(toContent(resumeRef.current))).merged;
-    } catch {
+      const { merged } = await syncResumeProfile(toContent(own));
+      next = fromContent(own, merged);
+    } catch (e) {
       // The API is unreachable: fall back to the sign-in details only.
+      error = e instanceof Error ? e.message : "Could not reach your profile.";
+      next = {
+        ...own,
+        personal: {
+          ...own.personal,
+          fullName: own.personal.fullName || clerkUser?.fullName || mockSession?.name || "",
+          email: own.personal.email || clerkUser?.primaryEmailAddress?.emailAddress || mockSession?.email || "",
+          phone: own.personal.phone || clerkUser?.primaryPhoneNumber?.phoneNumber || (mockSession as any)?.phone || "",
+        },
+      };
     }
+    setResumeData(next);
+    saveToAccount(next);
+    return { next, error };
+  }, [clerkUser, mockSession, saveToAccount]);
 
-    setResumeData((prev) => {
-      const next: ResumeData = merged
-        ? fromContent(prev, merged)
-        : {
-            ...prev,
-            personal: {
-              ...prev.personal,
-              fullName: prev.personal.fullName || realName,
-              email: prev.personal.email || realEmail,
-              phone: prev.personal.phone || realPhone,
-            },
-          };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
+  const handleSyncClick = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setNotice(null);
+    const before = JSON.stringify(toContent(resumeRef.current));
+    const { next, error } = await handleAutoFillFromProfile();
+    setSyncing(false);
+    if (error) {
+      setNotice({ tone: "error", text: `Your profile could not be synced. ${error} Please try again.` });
+      return;
+    }
+    setNotice({
+      tone: "ok",
+      text:
+        JSON.stringify(toContent(next)) !== before
+          ? "Your resume is updated from your profile. Certificates and completed courses are added once they are approved."
+          : "Your resume already has everything from your profile. New certificates and completed courses are added here once they are approved.",
     });
-  }, [clerkUser, mockSession]);
+  };
+
+  /** A resume an older version left in this browser that may belong to someone else. */
+  const [oldResume, setOldResume] = useState<ReturnType<typeof readOldBrowserResume>>(null);
+
+  const adoptOldResume = useCallback(
+    (old: NonNullable<ReturnType<typeof readOldBrowserResume>>) => {
+      const own = fillFrom(removeSampleDetails(old.resume), old.before && removeSampleDetails(old.before));
+      const stored: StoredResume = { resume: own, template: layoutRef.current.template, sectionOrder: fullOrder(old.sectionOrder) };
+      showStored(stored);
+      queueSave(stored);
+      forgetOldBrowserResume();
+      setOldResume(null);
+    },
+    [showStored, queueSave],
+  );
+
+  const loadFromAccount = useCallback(async () => {
+    const loaded = await loadAccountResume();
+    if (!loaded) return;
+    if (loaded.unsaved) {
+      showStored(loaded.unsaved);
+      queueSave({ resume: loaded.unsaved.resume, template: loaded.unsaved.template, sectionOrder: loaded.unsaved.sectionOrder });
+      return;
+    }
+    if (loaded.saved) {
+      showStored(loaded.saved);
+      return;
+    }
+    // First visit since resumes moved to the account.
+    const old = readOldBrowserResume();
+    if (old) {
+      const own = fillFrom(removeSampleDetails(old.resume), old.before && removeSampleDetails(old.before)).personal;
+      const same = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
+      if (same(own.email ?? "", loaded.account.email) || same(own.fullName ?? "", loaded.account.name)) {
+        adoptOldResume(old);
+        return;
+      }
+      if (own.fullName?.trim()) setOldResume(old);
+    }
+    await handleAutoFillFromProfile();
+  }, [loadAccountResume, showStored, queueSave, adoptOldResume, handleAutoFillFromProfile]);
 
   const initialLoadDone = useRef(false);
-
-  // Load initial data from localStorage, or prefill with current user's details
   useEffect(() => {
     if (initialLoadDone.current) return;
     initialLoadDone.current = true;
-
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === "object") {
-          setResumeData(parsed);
-          return;
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    // Default to student's real user profile details and enrolled courses
-    handleAutoFillFromProfile();
-  }, [handleAutoFillFromProfile]);
-
-  // Auto-save to localStorage
-  const saveToStorage = useCallback((data: ResumeData) => {
-    setSaveStatus("saving");
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      setTimeout(() => setSaveStatus("saved"), 350);
-    } catch {
-      setSaveStatus("saved");
-    }
-  }, []);
+    void loadFromAccount();
+  }, [loadFromAccount]);
 
   const updatePersonal = (field: keyof ResumeData["personal"], value: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, personal: { ...prev.personal, [field]: value } };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -607,7 +594,7 @@ export default function ResumeBuilderPage() {
         personal: { ...prev.personal, headline },
         skills: { ...prev.skills, languages: merged.join(", ") },
       };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -615,7 +602,7 @@ export default function ResumeBuilderPage() {
   const updateSkills = (field: keyof ResumeData["skills"], value: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, skills: { ...prev.skills, [field]: value } };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -633,7 +620,7 @@ export default function ResumeBuilderPage() {
     };
     setResumeData((prev) => {
       const updated = { ...prev, experiences: [...prev.experiences, newItem] };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -644,7 +631,7 @@ export default function ResumeBuilderPage() {
         ...prev,
         experiences: prev.experiences.map((exp) => (exp.id === id ? { ...exp, [field]: value } : exp)),
       };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -652,7 +639,7 @@ export default function ResumeBuilderPage() {
   const removeExperience = (id: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, experiences: prev.experiences.filter((exp) => exp.id !== id) };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -668,7 +655,7 @@ export default function ResumeBuilderPage() {
     };
     setResumeData((prev) => {
       const updated = { ...prev, projects: [...prev.projects, newItem] };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -679,7 +666,7 @@ export default function ResumeBuilderPage() {
         ...prev,
         projects: prev.projects.map((proj) => (proj.id === id ? { ...proj, [field]: value } : proj)),
       };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -687,7 +674,7 @@ export default function ResumeBuilderPage() {
   const removeProject = (id: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, projects: prev.projects.filter((p) => p.id !== id) };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -704,7 +691,7 @@ export default function ResumeBuilderPage() {
     };
     setResumeData((prev) => {
       const updated = { ...prev, educations: [...prev.educations, newItem] };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -715,7 +702,7 @@ export default function ResumeBuilderPage() {
         ...prev,
         educations: prev.educations.map((edu) => (edu.id === id ? { ...edu, [field]: value } : edu)),
       };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -723,7 +710,7 @@ export default function ResumeBuilderPage() {
   const removeEducation = (id: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, educations: prev.educations.filter((e) => e.id !== id) };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -738,7 +725,7 @@ export default function ResumeBuilderPage() {
     };
     setResumeData((prev) => {
       const updated = { ...prev, certifications: [...prev.certifications, newItem] };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -749,7 +736,7 @@ export default function ResumeBuilderPage() {
         ...prev,
         certifications: prev.certifications.map((c) => (c.id === id ? { ...c, [field]: value } : c)),
       };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -757,7 +744,7 @@ export default function ResumeBuilderPage() {
   const removeCertification = (id: string) => {
     setResumeData((prev) => {
       const updated = { ...prev, certifications: prev.certifications.filter((c) => c.id !== id) };
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
   };
@@ -767,13 +754,22 @@ export default function ResumeBuilderPage() {
 
   // Upload an existing resume and merge it with real profile data
   const [importOpen, setImportOpen] = useState(false);
-  const currentContent: ResumeContent = toContent(resumeData);
+  /** The student's own details, taken when the upload window opens. */
+  const [importBase, setImportBase] = useState<ResumeData | null>(null);
+  const openImport = () => {
+    setImportBase(ownDetails(resumeData, ownRef.current));
+    setImportOpen(true);
+  };
+  const showsSample = hasSampleDetails(resumeData);
+  const years = parseFloat(resumeData.personal.totalExperience?.match(/([\d.]+)\s*\+?\s*y/i)?.[1] ?? "0");
+  const currentContent: ResumeContent = toContent((importOpen && importBase) || resumeData);
   const applyImportedResume = (content: ResumeContent) => {
     setResumeData((prev) => {
       const updated = fromContent(prev, content);
-      saveToStorage(updated);
+      saveToAccount(updated);
       return updated;
     });
+    setNotice(null);
   };
   // Contact details are never needed for scoring, so they are not sent.
   const aiResumePayload = {
@@ -805,45 +801,37 @@ export default function ResumeBuilderPage() {
     };
     if (!found) return false;
     setResumeData(updated);
-    saveToStorage(updated);
+    saveToAccount(updated);
     return true;
   };
 
   // Load Sample Data
   const handleLoadSample = () => {
+    // Keep the student's own resume, so the example can be removed again.
+    if (!hasSampleDetails(resumeData)) ownRef.current = resumeData;
+    setNotice(null);
     setResumeData(SAMPLE_RESUME_DATA);
-    saveToStorage(SAMPLE_RESUME_DATA);
+    saveToAccount(SAMPLE_RESUME_DATA);
+  };
+
+  const handleRemoveSample = () => {
+    // The sync removes the example, brings back the student's own resume and fills the gaps.
+    void handleSyncClick();
   };
 
   // Clear Form
   const handleClearAll = () => {
     if (window.confirm("Are you sure you want to clear all resume fields?")) {
       const emptyData: ResumeData = {
+        ...EMPTY_RESUME,
         personal: {
+          ...EMPTY_RESUME.personal,
           fullName: clerkUser?.fullName || mockSession?.name || "",
-          headline: "",
           email: clerkUser?.primaryEmailAddress?.emailAddress || mockSession?.email || "",
-          phone: "",
-          location: "",
-          linkedin: "",
-          github: "",
-          portfolio: "",
-          summary: "",
         },
-        skills: {
-          languages: "",
-          frameworks: "",
-          databases: "",
-          cloudDevOps: "",
-          coreCS: "",
-        },
-        experiences: [],
-        projects: [],
-        educations: [],
-        certifications: [],
       };
       setResumeData(emptyData);
-      saveToStorage(emptyData);
+      saveToAccount(emptyData);
     }
   };
 
@@ -886,7 +874,8 @@ export default function ResumeBuilderPage() {
         format: "a4",
         marginMm: 0,
         scale: 2.5,
-        singlePageFit: true,
+        singlePageFit: false,
+        pageBreaks: "resume",
       });
 
       const studentFullName = (resumeData.personal.fullName || "").trim();
@@ -999,7 +988,7 @@ export default function ResumeBuilderPage() {
                     )}
                   </div>
                   {exp.points.length > 0 && (
-                    <ul className="list-disc list-inside space-y-0.5 text-slate-700 pl-1 pt-0.5" style={{ color: "#334155" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 space-y-0.5 text-slate-700 pl-4 pt-0.5" style={{ color: "#334155" }}>
                       {exp.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#334155" }}>
                           {pt}
@@ -1044,7 +1033,7 @@ export default function ResumeBuilderPage() {
                     </div>
                   )}
                   {proj.points.length > 0 && (
-                    <ul className="list-disc list-inside space-y-0.5 text-slate-700 pl-1" style={{ color: "#334155" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 space-y-0.5 text-slate-700 pl-4" style={{ color: "#334155" }}>
                       {proj.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#334155" }}>
                           {pt}
@@ -1192,7 +1181,7 @@ export default function ResumeBuilderPage() {
                     )}
                   </div>
                   {exp.points.length > 0 && (
-                    <ul className="list-disc list-outside pl-4 space-y-0.5 text-black" style={{ color: "#000000" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 pl-4 space-y-0.5 text-black" style={{ color: "#000000" }}>
                       {exp.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#000000" }}>
                           {pt}
@@ -1236,7 +1225,7 @@ export default function ResumeBuilderPage() {
                     </div>
                   )}
                   {proj.points.length > 0 && (
-                    <ul className="list-disc list-outside pl-4 space-y-0.5 text-black" style={{ color: "#000000" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 pl-4 space-y-0.5 text-black" style={{ color: "#000000" }}>
                       {proj.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#000000" }}>
                           {pt}
@@ -1331,6 +1320,12 @@ export default function ResumeBuilderPage() {
                   <span className="text-slate-600" style={{ color: "#475569" }}>{resumeData.skills.cloudDevOps}</span>
                 </div>
               )}
+              {resumeData.skills.coreCS && (
+                <div>
+                  <span className="font-bold text-slate-900 block" style={{ color: "#0F172A" }}>Core Skills</span>
+                  <span className="text-slate-600" style={{ color: "#475569" }}>{resumeData.skills.coreCS}</span>
+                </div>
+              )}
             </div>
           </div>
         );
@@ -1412,7 +1407,7 @@ export default function ResumeBuilderPage() {
                     {exp.company} {exp.location ? `• ${exp.location}` : ""}
                   </div>
                   {exp.points.length > 0 && (
-                    <ul className="list-disc list-inside space-y-1 text-slate-700 pt-0.5" style={{ color: "#334155" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 pl-4 space-y-1 text-slate-700 pt-0.5" style={{ color: "#334155" }}>
                       {exp.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#334155" }}>
                           {pt}
@@ -1456,7 +1451,7 @@ export default function ResumeBuilderPage() {
                     </div>
                   )}
                   {proj.points.length > 0 && (
-                    <ul className="list-disc list-inside space-y-1 text-slate-700" style={{ color: "#334155" }}>
+                    <ul className="list-disc list-outside [&>li]:pl-1.5 pl-4 space-y-1 text-slate-700" style={{ color: "#334155" }}>
                       {proj.points.map((pt, idx) => (
                         <li key={idx} className="leading-snug" style={{ color: "#334155" }}>
                           {pt}
@@ -1558,6 +1553,8 @@ export default function ResumeBuilderPage() {
                 page-break-after: avoid !important;
                 break-after: avoid !important;
               }
+              #printable-resume-sheet li { break-inside: avoid; }
+              #printable-resume-sheet h2, #printable-resume-sheet h3 { break-after: avoid; }
               #printable-resume-sheet > div {
                 min-height: 0 !important;
                 height: auto !important;
@@ -1610,6 +1607,55 @@ export default function ResumeBuilderPage() {
       />
 
       <div className="flex-1 flex flex-col p-3 sm:p-5 lg:p-6 space-y-4 print:!p-0">
+        {saveStatus === "load-failed" && (
+          <div role="alert" className="flex flex-col gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold sm:flex-row sm:items-center sm:justify-between print:hidden border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+            <p>Your saved resume could not be opened, so changes made now are not saved. Your saved copy is safe.</p>
+            <button type="button" onClick={() => void loadFromAccount()} className="shrink-0 cursor-pointer rounded-xl bg-rose-600 px-4 py-2 font-bold text-white transition-colors hover:bg-rose-700">
+              Try again
+            </button>
+          </div>
+        )}
+        {oldResume && (
+          <div className="flex flex-col gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold sm:flex-row sm:items-center sm:justify-between print:hidden border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+            <p>
+              This browser has an older resume for {fillFrom(removeSampleDetails(oldResume.resume), oldResume.before).personal.fullName}. Is it yours?
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <button type="button" onClick={() => adoptOldResume(oldResume)} className="cursor-pointer rounded-xl bg-[#1E5EFF] px-4 py-2 font-bold text-white transition-colors hover:bg-blue-700">
+                Yes, use it
+              </button>
+              <button type="button" onClick={() => setOldResume(null)} className="cursor-pointer rounded-xl border border-blue-300 px-4 py-2 font-bold transition-colors hover:bg-blue-100 dark:border-blue-800 dark:hover:bg-blue-900/40">
+                Not mine
+              </button>
+            </div>
+          </div>
+        )}
+        {showsSample && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between print:hidden">
+            <p className="text-xs font-semibold">
+              These are example details, not yours. Remove them to continue with your own resume. Uploading a resume or syncing your profile also removes them.
+            </p>
+            <button
+              type="button"
+              onClick={handleRemoveSample}
+              className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700 cursor-pointer"
+            >
+              Use my details
+            </button>
+          </div>
+        )}
+        {notice && (
+          <p
+            role={notice.tone === "error" ? "alert" : "status"}
+            className={`rounded-2xl border px-4 py-3 text-xs font-semibold print:hidden ${
+              notice.tone === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300"
+            }`}
+          >
+            {notice.text}
+          </p>
+        )}
         {/* ========================================================================= */}
         {/* TOP CONTROL BAR: Template Selector, Actions & Mobile Toggle               */}
         {/* ========================================================================= */}
@@ -1627,7 +1673,7 @@ export default function ResumeBuilderPage() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setTemplate(t.id as any)}
+                    onClick={() => changeLayout({ template: t.id as TemplateId })}
                     className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer text-center ${
                       template === t.id
                         ? "bg-white text-[#1E5EFF] shadow-xs dark:bg-surface-secondary dark:text-blue-400"
@@ -1645,17 +1691,18 @@ export default function ResumeBuilderPage() {
               <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap">
                 <button
                   type="button"
-                  onClick={handleAutoFillFromProfile}
-                  title="Auto-fill with your real profile, enrolled courses, and verified certificates"
-                  className="flex items-center gap-1 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2 sm:px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer shrink-0"
+                  onClick={() => void handleSyncClick()}
+                  disabled={syncing}
+                  title="Fill in your profile details, verified certificates and completed courses"
+                  className="flex items-center gap-1 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2 sm:px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                 >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Sync Profile &amp; Courses</span>
-                  <span className="sm:hidden">Sync</span>
+                  <Sparkles className={`h-3.5 w-3.5 shrink-0 ${syncing ? "animate-pulse" : ""}`} />
+                  <span className="hidden sm:inline">{syncing ? "Syncing…" : "Sync Profile & Courses"}</span>
+                  <span className="sm:hidden">{syncing ? "…" : "Sync"}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setImportOpen(true)}
+                  onClick={() => openImport()}
                   title="Upload an existing resume (PDF, DOCX or TXT) and merge it with your courses and certificates"
                   className="flex items-center gap-1 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-white dark:bg-surface px-2 sm:px-2.5 py-1.5 text-[11px] font-bold text-[#1E5EFF] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer shrink-0"
                 >
@@ -1757,8 +1804,24 @@ export default function ResumeBuilderPage() {
             {/* Auto-save & Status indicator */}
             <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                {saveStatus === "saving" ? "Saving updates..." : "Auto-saved to browser"}
+                {saveStatus === "saving" || saveStatus === "loading" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1E5EFF]" />
+                ) : (
+                  <CheckCircle2 className={`h-3.5 w-3.5 ${saveStatus === "saved" && !showsSample ? "text-emerald-500" : "text-amber-500"}`} />
+                )}
+                <span role="status">
+                  {showsSample
+                    ? "Example shown. It is not saved."
+                    : saveStatus === "loading"
+                      ? "Opening your saved resume…"
+                      : saveStatus === "saving"
+                        ? "Saving to your account…"
+                        : saveStatus === "error"
+                          ? "Not saved yet. Trying again…"
+                          : saveStatus === "load-failed"
+                            ? "Not connected to your account"
+                            : "Saved to your account"}
+                </span>
               </span>
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                 Live ATS Sync
@@ -1871,6 +1934,21 @@ export default function ResumeBuilderPage() {
                         className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-input-bg text-slate-900 dark:text-white p-2.5 text-xs outline-none focus:border-[#1E5EFF] dark:focus:border-blue-500 transition-colors"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="resume-total-experience" className="font-semibold text-slate-700 dark:text-slate-300">
+                      Total Experience
+                    </label>
+                    <input
+                      id="resume-total-experience"
+                      type="text"
+                      maxLength={40}
+                      placeholder="e.g. 4+ years (leave empty if you are a fresher)"
+                      value={resumeData.personal.totalExperience ?? ""}
+                      onChange={(e) => updatePersonal("totalExperience", e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-input-bg text-slate-900 dark:text-white p-2.5 text-xs outline-none focus:border-[#1E5EFF] dark:focus:border-blue-500 transition-colors"
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2167,17 +2245,11 @@ export default function ResumeBuilderPage() {
                           <label className="font-semibold text-slate-600 dark:text-slate-400">
                             Key Bullet Points (1 per line)
                           </label>
-                          <textarea
-                            rows={3}
+                          <PointsField
+                            label="Bullet points, one per line"
                             placeholder="Architected microservices using Spring Boot 3...&#10;Reduced query latencies by 38% using Redis caching...&#10;Mentored 3 junior developers in code review sessions..."
-                            value={exp.points.join("\n")}
-                            onChange={(e) =>
-                              updateExperience(
-                                exp.id,
-                                "points",
-                                e.target.value.split("\n").filter((l) => l.trim().length > 0)
-                              )
-                            }
+                            points={exp.points}
+                            onChange={(points) => updateExperience(exp.id, "points", points)}
                             className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-input-bg text-slate-900 dark:text-white p-2 text-xs outline-none focus:border-[#1E5EFF]"
                           />
                         </div>
@@ -2283,17 +2355,11 @@ export default function ResumeBuilderPage() {
                           <label className="font-semibold text-slate-600 dark:text-slate-400">
                             Highlights &amp; Impact (1 per line)
                           </label>
-                          <textarea
-                            rows={2}
+                          <PointsField
+                            label="Bullet points, one per line"
                             placeholder="Implemented distributed transaction orchestration...&#10;Handled 5,000 TPS under Apache JMeter stress testing..."
-                            value={proj.points.join("\n")}
-                            onChange={(e) =>
-                              updateProject(
-                                proj.id,
-                                "points",
-                                e.target.value.split("\n").filter((l) => l.trim().length > 0)
-                              )
-                            }
+                            points={proj.points}
+                            onChange={(points) => updateProject(proj.id, "points", points)}
                             className="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-input-bg text-slate-900 dark:text-white p-2 text-xs outline-none focus:border-[#1E5EFF]"
                           />
                         </div>
@@ -2532,7 +2598,10 @@ export default function ResumeBuilderPage() {
             <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-3 px-1 text-xs text-slate-500 dark:text-slate-400 print:hidden shrink-0 border-b border-slate-100 dark:border-slate-800/80 mb-1">
               <span className="font-semibold flex items-center gap-1.5">
                 <Eye className="h-4 w-4 text-[#1E5EFF] dark:text-blue-400" />
-                <span>Live Document Preview (A4 Standard)</span>
+                <span>Live preview</span>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#1E5EFF] dark:bg-blue-950/40 dark:text-blue-400">
+                  {pageStarts.length + 1} A4 page{pageStarts.length ? "s" : ""}
+                </span>
               </span>
 
               <div className="flex items-center gap-2">
@@ -2643,6 +2712,12 @@ export default function ResumeBuilderPage() {
               </div>
             </div>
 
+            {years >= 4 && !pageStarts.length && !showsSample && (
+              <p className="mb-1 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800 print:hidden dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+                With {resumeData.personal.totalExperience}, a two-page resume is normal. Add more points about what you built and achieved in each job, and page 2 appears by itself.
+              </p>
+            )}
+
             {/* Printable & Scaled Preview Container - Independently Scrollable */}
             <div
               ref={previewContainerRef}
@@ -2657,6 +2732,16 @@ export default function ResumeBuilderPage() {
                   overflow: "hidden",
                 }}
               >
+                {pageStarts.map((y, i) => (
+                  <div
+                    key={i}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 z-10 flex items-center border-t-2 border-dashed border-[#1E5EFF]/60 print:hidden"
+                    style={{ top: `${Math.round((y - 4) * activeScale)}px` }}
+                  >
+                    <span className="ml-auto -translate-y-1/2 rounded-l-full bg-[#1E5EFF] px-2.5 py-0.5 text-[10px] font-bold text-white">Page {i + 2}</span>
+                  </div>
+                ))}
                 <div
                   id="printable-resume-sheet"
                   ref={sheetRef}
@@ -2673,17 +2758,20 @@ export default function ResumeBuilderPage() {
                 {/* ─────────────────────────────────────────────────────────────────── */}
                 {template === "modern" && (
                   <div
-                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-6 sm:p-8 shadow-xl sm:shadow-2xl rounded-2xl border-t-8 border-t-[#1E5EFF] border border-slate-200 text-slate-800 space-y-4 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-sans"
-                    style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
+                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-8 shadow-xl sm:shadow-2xl rounded-2xl border-t-8 border-t-[#1E5EFF] border border-slate-200 text-slate-800 space-y-4 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-sans"
+                    style={{ borderTopColor: "#1E5EFF", backgroundColor: "#ffffff", color: "#0f172a" }}
                   >
                     {/* Header */}
                     <div className="border-b border-slate-200 pb-3 space-y-2" style={{ borderColor: "#e2e8f0" }}>
                       <div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-none" style={{ color: "#0f172a" }}>
+                        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight leading-none" style={{ color: "#0f172a" }}>
                           {resumeData.personal.fullName || "Your Full Name"}
                         </h1>
                         <div className="text-sm font-bold text-[#1E5EFF] mt-1.5" style={{ color: "#1e5eff" }}>
                           {resumeData.personal.headline || "Target Engineering Headline"}
+                          {experienceLine(resumeData.personal.totalExperience) && (
+                            <span className="font-semibold text-slate-600" style={{ color: "#475569" }}> · {experienceLine(resumeData.personal.totalExperience)}</span>
+                          )}
                         </div>
                       </div>
 
@@ -2774,17 +2862,17 @@ export default function ResumeBuilderPage() {
                 {/* ─────────────────────────────────────────────────────────────────── */}
                 {template === "minimalist" && (
                   <div
-                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-7 sm:p-9 shadow-xl sm:shadow-2xl rounded-2xl border border-slate-200 text-black space-y-3 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-sans leading-relaxed"
+                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-9 shadow-xl sm:shadow-2xl rounded-2xl border border-slate-200 text-black space-y-3 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-sans leading-relaxed"
                     style={{ backgroundColor: "#ffffff", color: "#000000" }}
                   >
                     {/* Centered Traditional ATS Header */}
                     <div className="text-center pb-2 border-b border-black" style={{ borderColor: "#000000" }}>
-                      <h1 className="text-2xl sm:text-3xl font-black uppercase text-black tracking-tight" style={{ color: "#000000" }}>
+                      <h1 className="text-3xl font-black uppercase text-black tracking-tight" style={{ color: "#000000" }}>
                         {resumeData.personal.fullName || "YOUR FULL NAME"}
                       </h1>
-                      {resumeData.personal.headline && (
+                      {(resumeData.personal.headline || resumeData.personal.totalExperience) && (
                         <div className="text-xs font-bold text-black uppercase tracking-wider mt-1" style={{ color: "#000000" }}>
-                          {resumeData.personal.headline}
+                          {[resumeData.personal.headline, experienceLine(resumeData.personal.totalExperience)].filter(Boolean).join(" · ")}
                         </div>
                       )}
 
@@ -2874,23 +2962,24 @@ export default function ResumeBuilderPage() {
                 {/* ─────────────────────────────────────────────────────────────────── */}
                 {template === "executive" && (
                   <div
-                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-6 sm:p-8 shadow-xl sm:shadow-2xl rounded-2xl border-t-8 border-t-slate-900 border border-slate-200 text-slate-900 space-y-4 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-serif"
-                    style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
+                    className="w-full min-h-[1123px] print:min-h-0 print:h-auto bg-white p-8 shadow-xl sm:shadow-2xl rounded-2xl border-t-8 border-t-slate-900 border border-slate-200 text-slate-900 space-y-4 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-full font-serif"
+                    style={{ borderTopColor: "#0f172a", backgroundColor: "#ffffff", color: "#0f172a" }}
                   >
                     {/* Editorial Serif Header */}
                     <div className="border-b-2 border-slate-900 pb-3" style={{ borderColor: "#0f172a" }}>
-                      <h1 className="text-3xl sm:text-4xl font-normal tracking-wide text-slate-900" style={{ color: "#0f172a" }}>
+                      <h1 className="text-4xl font-normal tracking-wide text-slate-900" style={{ color: "#0f172a" }}>
                         {resumeData.personal.fullName || "Your Full Name"}
                       </h1>
                       <div className="mt-1 font-sans text-xs uppercase tracking-widest font-bold text-slate-600" style={{ color: "#475569" }}>
                         {resumeData.personal.headline || "Executive Engineering Leader"}
+                        {experienceLine(resumeData.personal.totalExperience) && ` · ${experienceLine(resumeData.personal.totalExperience)}`}
                       </div>
                     </div>
 
                     {/* 2-Column Asymmetrical Grid */}
                     <div className="grid grid-cols-12 gap-5 items-start font-sans">
                       {/* Left Column (4 Cols): Contact, Skills, Education, Certs */}
-                      <div className="col-span-12 sm:col-span-4 bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-4 text-xs" style={{ backgroundColor: "#F8FAFC", borderColor: "#E2E8F0" }}>
+                      <div className="col-span-4 bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-4 text-xs" style={{ backgroundColor: "#F8FAFC", borderColor: "#E2E8F0" }}>
                         {/* Contact */}
                         <div className="space-y-2">
                           <h3 className="font-serif font-bold text-xs uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-1" style={{ color: "#0F172A", borderColor: "#CBD5E1" }}>
@@ -2978,7 +3067,7 @@ export default function ResumeBuilderPage() {
                       </div>
 
                       {/* Right Column (8 Cols): Dynamic Sections */}
-                      <div className="col-span-12 sm:col-span-8 space-y-3.5">
+                      <div className="col-span-8 space-y-3.5">
                         {sectionOrder
                           .filter((secId) => ["summary", "experience", "projects"].includes(secId))
                           .map((secId) => (

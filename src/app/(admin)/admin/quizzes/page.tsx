@@ -78,6 +78,18 @@ const quizStats = (q: AdminQuizSummary): [string, string | number][] => [
   ["Pass rate", q.passRate === null ? "-" : `${q.passRate}%`],
 ];
 
+/** A published quiz that no student can see, because it is not tied to a course. */
+const isHiddenFromStudents = (q: AdminQuizSummary, courses: { title: string }[]) =>
+  q.status === "PUBLISHED" &&
+  !q.courseId &&
+  !courses.some((c) => c.title.trim().toLowerCase() === (q.category ?? "").trim().toLowerCase());
+
+const HiddenNote = () => (
+  <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+    Hidden from students. Edit it and choose a course.
+  </p>
+);
+
 function QuizStatus({ status }: { status: string }) {
   const published = status === "PUBLISHED";
   return (
@@ -187,6 +199,10 @@ function AdminQuizzesContent() {
 
   const save = async (status: "DRAFT" | "PUBLISHED") => {
     if (!editing) return;
+    if (status === "PUBLISHED" && !editing.quiz.courseId) {
+      setSaveError("Choose the course this quiz belongs to before publishing. Only its students will see it.");
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -244,6 +260,12 @@ function AdminQuizzesContent() {
       const questions = templateQuestionsToDraft(t);
       if (questions.length === 0) {
         throw new Error("This template contains no questions.");
+      }
+      if (!t.courseId || !OBJECT_ID.test(t.courseId)) {
+        // A quiz needs a course to be published: let the admin choose it.
+        await loadTemplateIntoEditor(templateId);
+        setSaveError("Choose the course this quiz belongs to, then publish it.");
+        return;
       }
       await adminSaveQuiz(null, {
         title: t.title,
@@ -373,6 +395,7 @@ function AdminQuizzesContent() {
                       <div className="min-w-0">
                         <h3 className="break-words font-bold text-slate-900 dark:text-white">{q.title}</h3>
                         {q.category && <p className="text-[11px] text-slate-400">{q.category}</p>}
+                        {isHiddenFromStudents(q, courses) && <HiddenNote />}
                       </div>
                       <QuizStatus status={q.status} />
                     </div>
@@ -422,6 +445,7 @@ function AdminQuizzesContent() {
                         <td className="px-4 py-3">
                           <div className="break-words font-bold text-slate-900 dark:text-white">{q.title}</div>
                           {q.category && <div className="text-[11px] text-slate-400">{q.category}</div>}
+                          {isHiddenFromStudents(q, courses) && <HiddenNote />}
                         </td>
                         <td className="px-3 py-3">
                           <QuizStatus status={q.status} />
@@ -626,14 +650,14 @@ function AdminQuizzesContent() {
                     patchQuiz(course ? { courseId: course.id, category: course.title } : { courseId: null });
                   }}
                 >
-                  <option value="">No course: every enrolled student</option>
+                  <option value="">Choose a course</option>
                   {editing.quiz.courseId && !courses.some((c) => c.id === editing.quiz.courseId) ? (
                     <option value={editing.quiz.courseId}>{editing.quiz.category || "Current course"}</option>
                   ) : null}
                   {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
                 <span className="mt-1 block text-[10.5px] font-normal normal-case tracking-normal text-slate-500 dark:text-slate-400">
-                  Only students enrolled in this course can see and take the quiz.
+                  Needed to publish. Only students enrolled in this course can see and take the quiz.
                 </span>
               </label>
               {!editing.quiz.courseId ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, MessageCircle, PhoneCall, X } from "lucide-react";
+import { Loader2, MessageCircle, PhoneCall, Search, X } from "lucide-react";
 
 export const CARD =
   "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
@@ -64,6 +64,46 @@ export function Status({ loading, error, empty }: { loading: boolean; error: str
   if (loading) return <Loader2 className="mx-auto my-6 h-5 w-5 animate-spin text-slate-400" aria-label="Loading" />;
   if (empty) return <p className={`py-6 text-center text-xs ${MUTED}`}>{empty}</p>;
   return null;
+}
+
+export function SearchBox({
+  value,
+  onChange,
+  label: name,
+  placeholder,
+  busy = false,
+  className = "",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  placeholder: string;
+  busy?: boolean;
+  className?: string;
+}) {
+  const Icon = busy ? Loader2 : Search;
+  return (
+    <div className={`relative ${className}`}>
+      <Icon className={`pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 ${busy ? "animate-spin" : ""}`} />
+      {/* 16px on phones, or iOS zooms the page in. */}
+      <input
+        type="text"
+        inputMode="search"
+        autoComplete="off"
+        aria-label={name}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onChange("")}
+        className={`${INPUT} !pl-9 !pr-9 max-sm:!text-base`}
+      />
+      {value ? (
+        <button type="button" aria-label="Clear search" onClick={() => onChange("")} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

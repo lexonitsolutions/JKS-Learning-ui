@@ -12,6 +12,8 @@ export interface ResumeContent {
     github: string;
     portfolio: string;
     summary: string;
+    /** "4+ years" */
+    totalExperience?: string;
   };
   skills: { languages: string; frameworks: string; databases: string; cloudDevOps: string; coreCS: string };
   experiences: { role: string; company: string; location: string; startDate: string; endDate: string; points: string[] }[];
@@ -23,6 +25,7 @@ export interface ResumeContent {
 export type PersonalField = keyof ResumeContent["personal"];
 
 export interface ResumeImportResult {
+  highlights: { experience: string; jobs: number; points: number; keywords: string[] };
   file: { kind: string; characters: number; pages?: number; truncated: boolean };
   aiParsed: boolean;
   imported: ResumeContent;
@@ -31,6 +34,8 @@ export interface ResumeImportResult {
   report: {
     added: Record<"experiences" | "projects" | "educations" | "certifications" | "skills", number>;
     duplicatesSkipped: number;
+    /** Points added to jobs and projects already on the resume. */
+    pointsAdded: number;
     conflicts: { field: PersonalField; current: string; imported: string }[];
     filledFromDocument: string[];
     filledFromProfile: string[];
@@ -48,7 +53,7 @@ export async function importResumeFile(file: File, current: ResumeContent): Prom
   form.append("file", file);
   form.append("current", JSON.stringify(current));
   // No Content-Type header: the browser must add the multipart boundary itself.
-  const res = await apiFetch("/ai/resume/import", { method: "POST", body: form, signal: AbortSignal.timeout(120_000) });
+  const res = await apiFetch("/ai/resume/import", { method: "POST", body: form, signal: AbortSignal.timeout(180_000) });
   if (!res.ok) {
     let message = "";
     try {

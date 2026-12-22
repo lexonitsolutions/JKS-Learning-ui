@@ -8,7 +8,8 @@ import { apiFetch, setStoredAccessToken, setStoredRefreshToken } from "@/lib/api
 
 
 const SESSION_CHANGE_EVENT = "jks-mock-session-change";
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+// Only decides which pages to draw; the API ends the sign-in (see SessionExpiry).
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function readCookie(name: string): string | undefined {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -266,6 +267,9 @@ export async function fetchSessionUser(): Promise<
     const data = await res.json();
     const u = data?.user;
     if (!u?.email) return null;
+    // Still signed in: keep the readable session from running out before the real one.
+    const raw = readCookie(SESSION_COOKIE_NAME);
+    if (raw) document.cookie = `${SESSION_COOKIE_NAME}=${raw}; path=/; max-age=${SESSION_MAX_AGE_SECONDS}; SameSite=Lax`;
     return { id: String(u.id ?? ""), email: u.email, name: u.name, role: roleFromApi(u.role), status: u.status || "ACTIVE", access: u.access };
   } catch {
     return null;
@@ -473,6 +477,9 @@ export function logoutMockSession() {
   if (typeof window !== "undefined") {
     try {
       localStorage.removeItem("jks_access_token");
+      // Left behind, this token signed the same account back in after a logout.
+      localStorage.removeItem("jks_refresh_token");
+      localStorage.removeItem("jks_resume_source_v1");
       localStorage.removeItem("jks_auth_user");
       localStorage.removeItem("jks_student_avatar_v2");
       localStorage.removeItem("jks_mock_session");

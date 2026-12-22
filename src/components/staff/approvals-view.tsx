@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cancelFeeRequest, decideFeeRequest, listFeeRequests, type FeeRequest } from "@/lib/api/staff-work-api";
-import { BTN, BTN_GHOST, CARD, INPUT, MUTED, Page, Status, day, errorText, inrCents, useLoad } from "./ui";
+import { BTN, BTN_GHOST, CARD, INPUT, MUTED, Page, SearchBox, Status, day, errorText, inrCents, useLoad } from "./ui";
 
 const STATUS: Record<FeeRequest["status"], { text: string; tone: string }> = {
   PENDING_ADMIN: { text: "Waiting for admin", tone: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" },
@@ -88,20 +88,29 @@ function RequestCard({ r, canWithdraw, onChanged }: { r: FeeRequest; canWithdraw
 export function ApprovalsView({ viewer }: { viewer: "staff" | "admin" | "head" }) {
   const { data, error, loading, reload } = useLoad(listFeeRequests);
   const [filter, setFilter] = useState<"OPEN" | "ALL">("OPEN");
-  const rows = (data ?? []).filter((r) => filter === "ALL" || r.status.startsWith("PENDING"));
+  const [search, setSearch] = useState("");
+  const words = search.trim().toLowerCase().split(/\s+/);
+  const rows = (data ?? []).filter(
+    (r) =>
+      (filter === "ALL" || r.status.startsWith("PENDING")) &&
+      words.every((w) => `${r.studentName} ${r.courseTitle} ${r.invoiceNumber ?? ""} ${r.requestedByName}`.toLowerCase().includes(w)),
+  );
 
   return (
     <Page
       title="Fee approvals"
       subtitle="Staff request → course head approval → admin approval → applied."
       actions={
-        <select className={INPUT} aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as "OPEN" | "ALL")}>
-          <option value="OPEN">Open requests</option>
-          <option value="ALL">All requests</option>
-        </select>
+        <>
+          <SearchBox className="w-full sm:w-64" label="Search requests" placeholder="Search name, course, invoice" value={search} onChange={setSearch} />
+          <select className={`${INPUT} sm:!w-40`} aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as "OPEN" | "ALL")}>
+            <option value="OPEN">Open requests</option>
+            <option value="ALL">All requests</option>
+          </select>
+        </>
       }
     >
-      <Status loading={loading && !data} error={error} empty={!!data && rows.length === 0 && "No requests here."} />
+      <Status loading={loading && !data} error={error} empty={!!data && rows.length === 0 && (search.trim() ? `No request matches "${search.trim()}".` : "No requests here.")} />
       <div className="grid gap-4 lg:grid-cols-2">
         {rows.map((r) => (
           <RequestCard key={r.id} r={r} canWithdraw={viewer === "staff"} onChanged={reload} />

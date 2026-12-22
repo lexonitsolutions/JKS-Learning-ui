@@ -38,6 +38,7 @@ const FIELD_LABEL: Record<PersonalField, string> = {
   github: "GitHub",
   portfolio: "Portfolio",
   summary: "Summary",
+  totalExperience: "Total experience",
 };
 
 type Stage = "pick" | "reading" | "review" | "done";
@@ -85,7 +86,10 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
     setFile(file);
     setStage("reading");
     try {
-      setResult(await importResumeFile(file, current));
+      const read = await importResumeFile(file, current);
+      setResult(read);
+      // The student chose this file, so its details are used unless they untick them.
+      setUseImported(new Set(read.report.conflicts.map((c) => c.field)));
       setStage("review");
     } catch (err) {
       setError(err instanceof Error ? err.message : "We could not read that file.");
@@ -227,7 +231,7 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
                 </div>
               )}
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Your details already in the builder are never overwritten. The server only reads the file to fill the gaps; it does not save it. If you choose, a copy stays in this browser only.
+                You review every change before it is applied. The server only reads the file; it does not save it. If you choose, a copy stays in this browser only.
               </p>
             </>
           )}
@@ -246,6 +250,29 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
                 {result.file.pages ? `, ${result.file.pages} page${result.file.pages === 1 ? "" : "s"}` : ""})
               </p>
 
+              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
+                <p className="mb-2 font-bold text-slate-800 dark:text-slate-100">Found in your file</p>
+                <dl className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    ["Experience", result.highlights.experience || "Not stated"],
+                    ["Jobs", result.highlights.jobs],
+                    ["Points", result.highlights.points],
+                  ].map(([name, value]) => (
+                    <div key={name} className="flex flex-col-reverse rounded-lg bg-white p-2 dark:bg-surface-elevated">
+                      <dt className="text-[10.5px] text-slate-500 dark:text-slate-400">{name}</dt>
+                      <dd className="text-sm font-black text-slate-900 dark:text-white">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {result.highlights.keywords.length > 0 && (
+                  <ul aria-label="Keywords" className="mt-2 flex flex-wrap gap-1.5">
+                    {result.highlights.keywords.slice(0, 40).map((k, i) => (
+                      <li key={`${k}-${i}`} className="rounded-full border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:border-blue-900/60 dark:bg-surface-elevated dark:text-blue-300">{k}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
               {result.warnings.map((w) => (
                 <p key={w} className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {w}
@@ -254,7 +281,7 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
 
               <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                 <p className="mb-2 font-bold text-slate-800 dark:text-slate-100">Will be added to your resume</p>
-                {totalAdded === 0 ? (
+                {totalAdded === 0 && !result.report.pointsAdded ? (
                   <p className="text-slate-500">Nothing new — everything in this file is already in your resume.</p>
                 ) : (
                   <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300">
@@ -263,6 +290,7 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
                     {added!.projects > 0 && <li>Projects: +{added!.projects}</li>}
                     {added!.certifications > 0 && <li>Certifications: +{added!.certifications}</li>}
                     {added!.skills > 0 && <li>Skills: +{added!.skills}</li>}
+                    {result.report.pointsAdded > 0 && <li>Points for jobs you already had: +{result.report.pointsAdded}</li>}
                   </ul>
                 )}
                 {result.report.duplicatesSkipped > 0 && (
@@ -282,7 +310,7 @@ function ResumeImportDialog({ open, current, onClose, onApply }: Props) {
               {result.report.conflicts.length > 0 && (
                 <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                   <p className="mb-1 font-bold text-slate-800 dark:text-slate-100">Differences</p>
-                  <p className="mb-2 text-[11px] text-slate-500">Your current value is kept unless you tick the box.</p>
+                  <p className="mb-2 text-[11px] text-slate-500">The value from your file is used. Untick a box to keep your current value.</p>
                   <ul className="space-y-2">
                     {result.report.conflicts.map((c) => (
                       <li key={c.field}>

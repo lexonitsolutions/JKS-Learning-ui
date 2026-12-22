@@ -7,6 +7,7 @@ import { ChunkErrorHandler } from "@/components/common/chunk-error-handler";
 import { PageTransitionProvider } from "@/components/common/page-transition-provider";
 import { WebsiteChatbot } from "@/components/common/website-chatbot";
 import { ClerkSessionSync } from "@/components/common/clerk-session-sync";
+import { SessionExpiry } from "@/components/common/session-expiry";
 import { ThemeProvider } from "@/lib/theme/theme-context";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { GlobalSearchModal } from "@/components/common/global-search-modal";
@@ -61,6 +62,7 @@ export default function RootLayout({
             signUpForceRedirectUrl="/auth-redirect"
           >
             <ClerkSessionSync />
+            <SessionExpiry />
             <ChunkErrorHandler />
             <PageTransitionProvider>
               {children}

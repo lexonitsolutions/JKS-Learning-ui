@@ -43,6 +43,11 @@ export interface QueueItem {
   href: string;
   /** Lead items only. */
   lead?: { status: import("@/lib/data/leads-api").LeadStatus; statusOptionId: string | null };
+  /** Fee calls only. */
+  fee?: { courseTitle: string; overdueRupees: number };
+  /** Student items: a follow-up status can be logged. */
+  enrollmentId?: string;
+  followUpStatus?: string | null;
 }
 
 export interface WorkQueue {
@@ -285,6 +290,11 @@ export interface MyLead {
 const enc = encodeURIComponent;
 
 export const getMyDay = () => request<MyDay>("/staff/my-day");
+/** Searches one My day list on the server, or loads its next page. */
+export const getMyDayQueue = (key: string, opts: { search?: string; skip?: number }) =>
+  request<{ total: number; items: QueueItem[] }>(
+    `/staff/my-day/${enc(key)}?${new URLSearchParams({ search: opts.search ?? "", skip: String(opts.skip ?? 0) })}`,
+  );
 export const getMyLeads = () => request<MyLead[]>("/staff/my-leads");
 export const createLead = (input: Record<string, unknown>) => request<{ id: string }>("/staff/leads", "POST", input);
 export const logLeadContact = (id: string, input: { channel: string; note: string; followUpAt?: string }) =>
