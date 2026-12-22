@@ -151,7 +151,7 @@ export function InterviewSimulator() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Interactive Track Selector & Live AI Controller */}
         <div className="lg:col-span-5 flex flex-col gap-4">
-          <div className="rounded-2xl border border-border/80 dark:border-slate-800/80 bg-white/80 dark:bg-surface-secondary/80 p-6 backdrop-blur-md shadow-sm">
+          <div className="rounded-2xl border border-border/80 dark:border-slate-800/80 bg-white/80 dark:bg-surface-secondary/80 p-4 sm:p-6 backdrop-blur-md shadow-sm">
             <div className="flex items-center justify-between pb-4 border-b border-border/60 dark:border-slate-800/80">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-blue/10 dark:bg-primary-blue/20 text-primary-blue dark:text-blue-400">
@@ -162,13 +162,13 @@ export function InterviewSimulator() {
                   <p className="text-xs text-text-body dark:text-slate-400">Select a track to simulate live prompt</p>
                 </div>
               </div>
-              <Badge variant="primary" className="text-xs">
+              <Badge variant="primary" className="hidden text-xs sm:inline-flex">
                 Adaptive AI L5
               </Badge>
             </div>
 
             {/* Track Switcher */}
-            <div className="mt-4 flex flex-col gap-2">
+            <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
               {SCENARIOS.map((scenario) => {
                 const isSelected = scenario.id === selectedId;
                 const Icon = scenario.icon;
@@ -178,7 +178,7 @@ export function InterviewSimulator() {
                     onClick={() => {
                       setSelectedId(scenario.id);
                     }}
-                    className={`group flex items-center justify-between rounded-xl p-3.5 text-left transition-all duration-200 cursor-pointer ${
+                    className={`group flex shrink-0 items-center justify-between rounded-xl p-2.5 text-left lg:shrink lg:p-3.5 transition-all duration-200 cursor-pointer ${
                       isSelected
                         ? "bg-primary-fill text-white shadow-md shadow-primary-blue/20 scale-[1.01]"
                         : "bg-bg-light dark:bg-surface-elevated hover:bg-primary-blue/5 dark:hover:bg-primary-blue/15 text-text-heading dark:text-white border border-border/40 dark:border-slate-700/60"
@@ -186,16 +186,16 @@ export function InterviewSimulator() {
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg lg:h-9 lg:w-9 ${
                           isSelected ? "bg-white/20 text-white" : "bg-white dark:bg-surface-secondary text-primary-blue dark:text-blue-400 shadow-xs"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold leading-none">{scenario.track}</div>
+                        <div className="whitespace-nowrap text-xs font-bold leading-none lg:whitespace-normal">{scenario.track}</div>
                         <div
-                          className={`mt-1 text-[11px] ${
+                          className={`mt-1 hidden text-[11px] lg:block ${
                             isSelected ? "text-white/90" : "text-text-body dark:text-slate-400"
                           }`}
                         >
@@ -204,7 +204,7 @@ export function InterviewSimulator() {
                       </div>
                     </div>
                     <ChevronRight
-                      className={`h-4 w-4 transition-transform ${
+                      className={`hidden h-4 w-4 transition-transform lg:block ${
                         isSelected ? "text-white translate-x-0.5" : "text-text-body/40 dark:text-slate-400 group-hover:translate-x-0.5"
                       }`}
                     />
@@ -214,7 +214,7 @@ export function InterviewSimulator() {
             </div>
 
             {/* AI Live Audio Simulation Bar */}
-            <div className="mt-5 rounded-xl border border-primary-blue/15 dark:border-primary-blue/30 bg-primary-blue/[0.03] dark:bg-primary-blue/[0.08] p-3.5">
+            <div className="mt-5 hidden rounded-xl border border-primary-blue/15 lg:block dark:border-primary-blue/30 bg-primary-blue/[0.03] dark:bg-primary-blue/[0.08] p-3.5">
               <div className="flex items-center justify-between text-xs font-semibold text-text-heading dark:text-white mb-2">
                 <span className="flex items-center gap-1.5 text-primary-blue dark:text-blue-400">
                   <Volume2 className={`h-4 w-4 ${isSpeaking ? "animate-pulse" : ""}`} />
@@ -246,7 +246,7 @@ export function InterviewSimulator() {
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="hidden grid-cols-3 gap-3 sm:grid">
             <div className="rounded-xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-3 text-center shadow-xs">
               <div className="text-lg font-bold text-primary-blue dark:text-blue-400">120ms</div>
               <div className="text-[11px] text-text-body dark:text-slate-400">Evaluation Latency</div>
@@ -284,7 +284,7 @@ export function InterviewSimulator() {
             </div>
 
             {/* Terminal Body */}
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={current.id}

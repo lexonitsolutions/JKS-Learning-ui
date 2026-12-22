@@ -37,14 +37,14 @@ const HOW_IT_WORKS = [
     step: "01",
     icon: ListChecks,
     title: "1-Click Custom Setup",
-    body: "Select your track (React/Node, Java Spring, SAP S/4HANA, or System Design), target level (Junior to Staff), and interview format in seconds.",
+    body: "Pick your SAP role (ABAP developer, S/4HANA technical, Fiori/RAP or functional consultant), your experience level and the interview format in seconds.",
     highlight: "Zero friction onboarding",
   },
   {
     step: "02",
     icon: BrainCircuit,
     title: "Real-Time Adaptive Questioning",
-    body: "Our AI listens to your response and dynamically calibrates difficulty — drilling deeper into architecture nuances or pivoting on gaps.",
+    body: "Our AI listens to your response and dynamically calibrates difficulty — drilling deeper into ABAP, CDS and integration details or pivoting on gaps.",
     highlight: "Non-linear conversational AI",
   },
   {
@@ -66,16 +66,16 @@ const HOW_IT_WORKS = [
 const INTERVIEW_TYPES = [
   {
     icon: Code2,
-    label: "Technical & Algorithms",
-    tags: ["React 19", "Spring Boot", "Concurrency", "CAP Theorem"],
-    body: "Deep dive into core runtime mechanics, framework lifecycles, and optimal algorithms with real-time code and theory evaluation.",
+    label: "ABAP Technical",
+    tags: ["ABAP 7.5+", "CDS Views", "OData", "RAP"],
+    body: "Deep dive into modern ABAP, Open SQL on HANA, CDS modelling and RAP business objects, with live code and theory evaluation.",
     difficulty: "Adaptive Level: L3 - L6",
   },
   {
     icon: Puzzle,
-    label: "System Design & Scenarios",
-    tags: ["Rate Limiting", "Kafka Sagas", "Edge Caching", "Sharding"],
-    body: "Architect distributed systems under realistic enterprise constraints — trade-off analysis, failovers, latency budgets, and scale.",
+    label: "S/4HANA Scenarios",
+    tags: ["Enhancements & BAdIs", "Performance", "IDocs & APIs", "Migration"],
+    body: "Solve real implementation scenarios: custom enhancements, slow reports on HANA, interface failures and brownfield migration decisions.",
     difficulty: "Adaptive Level: Senior - Staff",
   },
   {
@@ -88,8 +88,8 @@ const INTERVIEW_TYPES = [
   {
     icon: Briefcase,
     label: "Resume & Project Panel",
-    tags: ["Project History", "Architecture Defense", "Production Bugs"],
-    body: "Defend your actual resume projects against high-pressure technical panel questions, just like tier-1 company hiring loops.",
+    tags: ["Project History", "Object Defense", "Production Issues"],
+    body: "Defend the SAP projects on your resume against panel questions, just like consulting firms' hiring rounds.",
     difficulty: "Adaptive Level: Custom Tailored",
   },
 ];
@@ -119,7 +119,7 @@ const COMPARISON_ITEMS = [
   },
   {
     feature: "Actionable Study Plan",
-    traditional: "Vague feedback ('practice more system design')",
+    traditional: "Vague feedback ('revise your ABAP basics')",
     jksAi: "Exact timestamped modules & targeted curriculum links",
   },
   {
@@ -136,14 +136,14 @@ export default function AiMockInterviewPage() {
       <AiMockHero />
 
       {/* 2. LIVE INTERACTIVE AI MOCK INTERVIEW SIMULATOR */}
-      <section className="relative py-24 bg-bg-light overflow-hidden">
-        <div className="mx-auto max-w-[1280px] px-6 lg:px-16 mb-12 text-center">
+      <section className="relative py-14 sm:py-24 bg-bg-light overflow-hidden">
+        <div className="mx-auto max-w-[1280px] px-6 lg:px-16 mb-8 sm:mb-12 text-center">
           <Reveal>
             <span className="text-label text-primary-blue">Interactive Test Drive</span>
             <h2 className="text-h2 mt-2 text-text-heading">
               Experience the AI Interviewer in Action
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-text-body text-sm sm:text-base">
+            <p className="mx-auto mt-3 hidden max-w-2xl text-text-body text-sm sm:block sm:text-base">
               Select a specialized track below to see how our AI synthesizes adaptive questions,
               evaluates candidate answers, and outputs instant diagnostic scoring.
             </p>
@@ -156,34 +156,34 @@ export default function AiMockInterviewPage() {
       </section>
 
       {/* 3. HOW IT WORKS: CONNECTED 4-STEP TIMELINE */}
-      <section className="relative mx-auto max-w-[1280px] px-6 py-24 lg:px-16">
-        <Reveal className="mb-14 max-w-xl">
+      <section className="relative mx-auto max-w-[1280px] px-6 py-14 sm:py-24 lg:px-16">
+        <Reveal className="mb-8 max-w-xl sm:mb-14">
           <span className="text-label text-primary-blue">Step-by-Step Flow</span>
           <h2 className="text-h2 mt-2 text-text-heading">
             From setup to personalized roadmap in 15 minutes
           </h2>
-          <p className="mt-3 text-text-body text-sm sm:text-base">
+          <p className="mt-3 hidden text-text-body text-sm sm:block sm:text-base">
             Designed to simulate realistic tier-1 company rounds without scheduling bottlenecks or interviewer bias.
           </p>
         </Reveal>
 
-        <Reveal variant="stagger" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <Reveal variant="stagger" className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
           {HOW_IT_WORKS.map((item) => (
             <TiltCard
               key={item.step}
-              className="relative flex flex-col justify-between rounded-2xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-7 shadow-xs hover:border-primary-blue/40 dark:hover:border-blue-500/40 hover:shadow-md transition-all"
+              className="relative flex flex-col justify-between rounded-2xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-5 sm:p-7 shadow-xs hover:border-primary-blue/40 dark:hover:border-blue-500/40 hover:shadow-md transition-all"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-blue/10 dark:bg-blue-950/60 text-primary-blue dark:text-blue-400">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl sm:h-12 sm:w-12 bg-primary-blue/10 dark:bg-blue-950/60 text-primary-blue dark:text-blue-400">
                     <item.icon className="h-6 w-6" />
                   </div>
                   <span className="text-2xl font-bold font-mono text-primary-blue/25 dark:text-blue-400/70">{item.step}</span>
                 </div>
-                <h3 className="text-h3 mt-5 text-text-heading font-semibold">{item.title}</h3>
-                <p className="mt-2.5 text-sm text-text-body leading-relaxed">{item.body}</p>
+                <h3 className="mt-3 text-lg font-semibold text-text-heading sm:mt-5 sm:text-h3">{item.title}</h3>
+                <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-text-body sm:mt-2.5 sm:line-clamp-none">{item.body}</p>
               </div>
-              <div className="mt-6 border-t border-border/60 dark:border-slate-800 pt-3 text-[11px] font-semibold text-primary-blue dark:text-blue-400">
+              <div className="mt-6 hidden border-t border-border/60 dark:border-slate-800 pt-3 text-[11px] sm:block font-semibold text-primary-blue dark:text-blue-400">
                 ✓ {item.highlight}
               </div>
             </TiltCard>
@@ -192,23 +192,23 @@ export default function AiMockInterviewPage() {
       </section>
 
       {/* 4. INTERVIEW TYPES: 3D INTERACTIVE TILT CARDS */}
-      <section className="relative bg-white dark:bg-surface py-24 border-y border-border dark:border-slate-800/80">
+      <section className="relative bg-white dark:bg-surface py-14 sm:py-24 border-y border-border dark:border-slate-800/80">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-16">
-          <Reveal className="mb-14 max-w-xl">
+          <Reveal className="mb-8 max-w-xl sm:mb-14">
             <span className="text-label text-primary-blue">Specialized Tracks</span>
             <h2 className="text-h2 mt-2 text-text-heading">
               Practice the exact format you&apos;ll face
             </h2>
-            <p className="mt-3 text-text-body text-sm sm:text-base">
-              Calibrated specifically for enterprise roles across Full Stack, Frontend, Java Spring, and SAP ecosystems.
+            <p className="mt-3 hidden text-text-body text-sm sm:block sm:text-base">
+              Calibrated for SAP roles: ABAP developers, S/4HANA technical consultants and Fiori/RAP specialists.
             </p>
           </Reveal>
 
-          <Reveal variant="stagger" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <Reveal variant="stagger" className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
             {INTERVIEW_TYPES.map((type) => (
               <TiltCard
                 key={type.label}
-                className="group flex flex-col justify-between rounded-2xl border border-border dark:border-slate-800/80 bg-bg-light dark:bg-surface-secondary p-6 transition-all hover:bg-white dark:hover:bg-surface-elevated hover:border-primary-blue/40 dark:hover:border-blue-500/40 hover:shadow-lg"
+                className="group flex w-[80%] shrink-0 snap-start flex-col justify-between rounded-2xl sm:w-auto sm:shrink border border-border dark:border-slate-800/80 bg-bg-light dark:bg-surface-secondary p-6 transition-all hover:bg-white dark:hover:bg-surface-elevated hover:border-primary-blue/40 dark:hover:border-blue-500/40 hover:shadow-lg"
               >
                 <div>
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-blue/10 dark:bg-blue-950/60 text-primary-blue dark:text-blue-400 group-hover:bg-primary-fill group-hover:text-white transition-colors">
@@ -239,7 +239,7 @@ export default function AiMockInterviewPage() {
       </section>
 
       {/* 5. INTERACTIVE SCORE REPORT SHOWCASE */}
-      <section className="relative overflow-hidden bg-primary-dark py-24 text-white">
+      <section className="relative overflow-hidden bg-primary-dark py-14 sm:py-24 text-white">
         <div
           className="pointer-events-none absolute inset-0 opacity-30"
           style={{
@@ -251,43 +251,28 @@ export default function AiMockInterviewPage() {
       </section>
 
       {/* 6. COMPARISON MATRIX: TRADITIONAL VS JKS AI */}
-      <section className="py-20 lg:py-24 bg-bg-light dark:bg-background">
+      <section className="py-14 sm:py-20 lg:py-24 bg-bg-light dark:bg-background">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-16">
-          <Reveal className="mb-10 sm:mb-14 text-center">
+          <Reveal className="mb-6 sm:mb-14 text-center">
             <span className="text-label text-primary-blue">Comparative Advantage</span>
             <h2 className="text-2xl sm:text-3xl lg:text-h2 mt-2 text-text-heading font-extrabold">
               Why Candidates Prefer JKS AI Mock Interviews
             </h2>
           </Reveal>
 
-          {/* Mobile Card Stack (< md) */}
-          <div className="space-y-4 md:hidden">
-            {COMPARISON_ITEMS.map((item, idx) => (
-              <div
-                key={idx}
-                className="rounded-2xl border border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary p-5 shadow-xs space-y-3.5"
-              >
-                <div className="font-extrabold text-slate-900 dark:text-white text-sm border-b border-border/60 dark:border-slate-800 pb-2">
-                  {item.feature}
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/40 p-3 text-xs text-slate-700 dark:text-slate-300 space-y-1 border border-rose-100/80 dark:border-rose-900/60">
-                    <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1">
-                      <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-                      <span>Traditional Mock Interviews</span>
-                    </div>
-                    <p className="font-medium text-slate-600 dark:text-slate-400 pl-4">{item.traditional}</p>
-                  </div>
-
-                  <div className="rounded-xl bg-blue-50/80 dark:bg-blue-950/40 p-3 text-xs text-slate-900 dark:text-slate-100 space-y-1 border border-blue-200/80 dark:border-blue-800/60 shadow-xs">
-                    <div className="text-[10px] font-bold text-[#2563EB] dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>JKS AI Mock Interview</span>
-                    </div>
-                    <p className="font-bold text-slate-900 dark:text-white pl-4">{item.jksAi}</p>
-                  </div>
-                </div>
+          {/* Phones: one compact list, JKS answer first. */}
+          <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-white shadow-xs dark:divide-slate-800 dark:border-slate-800/80 dark:bg-surface-secondary md:hidden">
+            {COMPARISON_ITEMS.map((item) => (
+              <div key={item.feature} className="px-4 py-3.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{item.feature}</div>
+                <p className="mt-1.5 flex items-start gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  {item.jksAi}
+                </p>
+                <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                  Usual mock: {item.traditional}
+                </p>
               </div>
             ))}
           </div>
@@ -332,7 +317,7 @@ export default function AiMockInterviewPage() {
       <section className="border-b border-border dark:border-slate-800/80 bg-white dark:bg-surface">
         <Reveal
           variant="stagger"
-          className="mx-auto grid max-w-[1280px] grid-cols-2 gap-8 px-6 py-16 lg:grid-cols-4 lg:px-16"
+          className="mx-auto grid max-w-[1280px] grid-cols-2 gap-6 px-6 py-10 sm:gap-8 sm:py-16 lg:grid-cols-4 lg:px-16"
         >
           {STATS.map((stat) => (
             <div key={stat.label} className="text-center">
@@ -346,9 +331,9 @@ export default function AiMockInterviewPage() {
       </section>
 
       {/* 8. INTERACTIVE FAQ ACCORDION */}
-      <section className="py-24 bg-white dark:bg-background">
+      <section className="py-14 sm:py-24 bg-white dark:bg-background">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-16">
-          <Reveal className="mb-12 text-center">
+          <Reveal className="mb-8 sm:mb-12 text-center">
             <span className="text-label text-primary-blue">Frequently Asked Questions</span>
             <h2 className="text-h2 mt-2 text-text-heading">
               Everything you need to know about AI Mock Interviews
@@ -364,7 +349,7 @@ export default function AiMockInterviewPage() {
       <VideoShowcase placement="AI_INTERVIEW" eyebrow="Watch" title="Interview preparation on video" className="py-16" />
 
       {/* 9. FINAL HIGH-CONVERTING CTA */}
-      <section className="relative overflow-hidden bg-gradient-to-r from-primary-dark via-primary-fill to-primary-dark py-20 text-white">
+      <section className="relative overflow-hidden bg-gradient-to-r from-primary-dark via-primary-fill to-primary-dark py-14 sm:py-20 text-white">
         <div
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
@@ -379,7 +364,7 @@ export default function AiMockInterviewPage() {
           <h2 className="text-display mt-4 font-bold text-white">
             Discover your real technical readiness score
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-white/80 leading-relaxed">
+          <p className="mx-auto mt-4 hidden max-w-2xl text-base text-white/80 leading-relaxed sm:block">
             No signup friction to get started. Select your technology track and experience level,
             answer adaptive questions, and receive your comprehensive diagnostic report instantly.
           </p>

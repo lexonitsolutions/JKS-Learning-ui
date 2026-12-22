@@ -92,6 +92,9 @@ function getThemeForCourse(title: string, track: string = "") {
 
 function getFallbackImage(title: string = "", track: string = ""): string {
   const t = (title + " " + track).toLowerCase();
+  if (t.includes("sap") || t.includes("abap") || t.includes("hana") || t.includes("fiori")) {
+    return "/images/lecturer-workstation-3d.png";
+  }
   if (t.includes("java") || t.includes("spring")) {
     return "/images/student-3d-developer.webp";
   }

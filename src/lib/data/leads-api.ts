@@ -44,6 +44,8 @@ export interface BackendLead {
   followUpAt?: string | null;
   lastContactedAt?: string | null;
   status: LeadStatus;
+  /** Custom status (see lead-statuses-api), if one is set. */
+  statusOptionId?: string | null;
   priority: "LOW" | "MEDIUM" | "HIGH";
   counselorId?: string | null;
   counselor?: {
@@ -88,6 +90,10 @@ async function leadRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
 
 export const updateLeadStatus = (id: string, status: LeadStatus, note?: string) =>
   leadRequest<BackendLead>(`/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, note }) });
+
+/** Sets a custom status (which carries its own stage), or a plain stage with statusOptionId null. */
+export const setLeadStatus = (id: string, input: { status?: LeadStatus; statusOptionId: string | null; note?: string }) =>
+  leadRequest<BackendLead>(`/${id}/status`, { method: "PATCH", body: JSON.stringify(input) });
 
 export const addLeadNote = (id: string, note: string) =>
   leadRequest<BackendLeadNote>(`/${id}/notes`, { method: "POST", body: JSON.stringify({ note }) });

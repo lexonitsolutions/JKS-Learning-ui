@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, PenLine, Search } from "lucide-react";
+import { ArrowRight, BookOpen, PenLine, Search } from "lucide-react";
+import { EmptyState } from "@/components/marketing/empty-state";
 import { SITE_URL } from "@/lib/site";
 import { fetchBlogCategories, fetchBlogPage } from "@/lib/data/blog-api";
 import { BlogCardView, CategoryLabel, Cover, Meta } from "@/components/blog/blog-ui";
@@ -13,7 +14,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: "Blog – Tech, Careers & Interview Prep | JKS Learning",
     description:
-      "Articles on programming, web development, AI, Java, SAP, interview preparation and career guidance from the JKS Learning team.",
+      "Articles on SAP ABAP, S/4HANA, Fiori, interview preparation and career guidance from the JKS Learning team.",
     alternates: { canonical: `${SITE_URL}/blog` },
     // Filtered and paginated views are thin duplicates of the main listing.
     robots: filtered ? { index: false, follow: true } : undefined,
@@ -50,12 +51,31 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="bg-[#F5F8FF] dark:bg-transparent">
-      <section className="relative overflow-hidden bg-[#0B1F3A] text-white">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#1E5EFF]/30 blur-3xl" />
+      <section className="relative isolate overflow-hidden bg-[#0B1F3A] text-white">
+        <div aria-hidden className="jks-mesh" />
+        <div aria-hidden className="jks-grain" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 opacity-20 [background-image:linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_70%_30%,#000_20%,transparent_70%)]"
+        />
+        {/* Floating SAP topics, desktop only. */}
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] lg:block">
+          {[
+            ["ABAP 7.5", "top-[18%] left-[18%]", "0s"],
+            ["CDS Views", "top-[34%] left-[56%]", "1.2s"],
+            ["RAP", "top-[58%] left-[26%]", "0.6s"],
+            ["OData", "top-[70%] left-[62%]", "1.8s"],
+            ["Fiori", "top-[44%] left-[8%]", "2.4s"],
+          ].map(([t, pos, d]) => (
+            <span key={t} className={`ss-float absolute ${pos} rounded-2xl border border-white/15 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-blue-100 shadow-xl backdrop-blur-md`} style={{ animationDelay: d }}>
+              {t}
+            </span>
+          ))}
+        </div>
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-blue-200">The JKS Learning Blog</p>
-          <h1 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Learn it. Ace the interview. Land the role.</h1>
-          <p className="mt-4 max-w-xl text-base text-blue-100/80">Practical guides on programming, AI, SAP and Java, plus interview and career advice from people who teach it every day.</p>
+          <h1 className="mt-3 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-5xl">Learn it. Ace the interview. <span className="bg-gradient-to-r from-sky-300 to-violet-300 bg-clip-text text-transparent">Land the role.</span></h1>
+          <p className="mt-4 max-w-xl text-base text-blue-100/80">Practical guides on SAP ABAP, S/4HANA, CDS, Fiori and RAP, plus interview and career advice from people who teach it every day.</p>
           <form action="/blog" method="get" role="search" className="mt-7 flex max-w-lg gap-2">
             {sp.category && <input type="hidden" name="category" value={sp.category} />}
             <div className="relative flex-1">
@@ -85,12 +105,12 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {categories && categories.length > 0 && (
-          <nav aria-label="Categories" className="-mx-1 mb-8 flex flex-wrap gap-2">
-            <Link href={href({ q: sp.q }, {})} aria-current={!sp.category ? "page" : undefined} className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${!sp.category ? "bg-[#0B1F3A] text-white dark:bg-[#1E5EFF]" : "bg-white text-[#222222] ring-1 ring-[#E5E7EB] hover:bg-slate-50 dark:bg-surface-elevated dark:text-slate-200 dark:ring-slate-700"}`}>
+          <nav aria-label="Categories" className="-mx-4 mb-8 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            <Link href={href({ q: sp.q }, {})} aria-current={!sp.category ? "page" : undefined} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${!sp.category ? "bg-[#0B1F3A] text-white dark:bg-[#1E5EFF]" : "bg-white text-[#222222] ring-1 ring-[#E5E7EB] hover:bg-slate-50 dark:bg-surface-elevated dark:text-slate-200 dark:ring-slate-700"}`}>
               All
             </Link>
             {categories.filter((c) => c.count > 0 || c.slug === sp.category).map((c) => (
-              <Link key={c.id} href={href({ q: sp.q }, { category: c.slug })} aria-current={sp.category === c.slug ? "page" : undefined} className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${sp.category === c.slug ? "bg-[#0B1F3A] text-white dark:bg-[#1E5EFF]" : "bg-white text-[#222222] ring-1 ring-[#E5E7EB] hover:bg-slate-50 dark:bg-surface-elevated dark:text-slate-200 dark:ring-slate-700"}`}>
+              <Link key={c.id} href={href({ q: sp.q }, { category: c.slug })} aria-current={sp.category === c.slug ? "page" : undefined} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${sp.category === c.slug ? "bg-[#0B1F3A] text-white dark:bg-[#1E5EFF]" : "bg-white text-[#222222] ring-1 ring-[#E5E7EB] hover:bg-slate-50 dark:bg-surface-elevated dark:text-slate-200 dark:ring-slate-700"}`}>
                 {c.name} <span className="opacity-60">{c.count}</span>
               </Link>
             ))}
@@ -109,24 +129,22 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
         )}
 
         {result === null ? (
-          <div role="alert" className="rounded-2xl border border-[#E5E7EB] bg-white p-10 text-center dark:border-slate-800 dark:bg-surface-elevated">
-            <h2 className="text-lg font-bold text-[#0B1F3A] dark:text-white">Articles are temporarily unavailable</h2>
-            <p className="mt-1 text-sm text-[#696969] dark:text-slate-400">Please try again in a moment.</p>
+          <div role="alert">
+            <EmptyState icon={BookOpen} title="Articles are taking a moment to load" body="We couldn't reach the blog just now. Please refresh in a moment." primary={{ href: "/blog", label: "Try again" }} />
           </div>
         ) : result.items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white/60 p-12 text-center dark:border-slate-700 dark:bg-surface-elevated/60">
-            <h2 className="text-lg font-bold text-[#0B1F3A] dark:text-white">{filtered ? "No articles match your search" : "No articles published yet"}</h2>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[#696969] dark:text-slate-400">
-              {filtered ? "Try a different keyword or browse all categories." : "We're writing the first ones. Check back soon."}
-            </p>
-            {filtered && <Link href="/blog" className="mt-5 inline-flex rounded-lg bg-[#1E5EFF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1649CC]">Browse all articles</Link>}
-          </div>
+          <EmptyState
+            icon={BookOpen}
+            title={filtered ? "No articles match your search" : "The first SAP guides are on their way"}
+            body={filtered ? "Try a different keyword or browse all categories." : "We're writing practical ABAP, S/4HANA and interview guides. Meanwhile, explore the courses."}
+            primary={filtered ? { href: "/blog", label: "Browse all articles" } : { href: "/courses", label: "Explore SAP courses" }}
+          />
         ) : (
           <>
             {featured && (
-              <article className="group relative mb-10 grid overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-[0_20px_50px_-30px_rgba(11,31,58,0.35)] dark:border-slate-800 dark:bg-surface-elevated md:grid-cols-2">
+              <article className="group relative mb-10 grid overflow-hidden rounded-[2rem] border border-[#E5E7EB] bg-white shadow-[0_20px_50px_-30px_rgba(11,31,58,0.35)] dark:border-slate-800 dark:bg-surface-elevated md:grid-cols-2">
                 <div className="aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800 md:aspect-auto md:min-h-[320px]">
-                  <Cover post={featured} priority />
+                  <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.04]"><Cover post={featured} priority /></div>
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-9">
                   <div className="flex items-center gap-2">

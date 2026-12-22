@@ -25,21 +25,25 @@ const PILLARS = [
     title: "LEARNING SHOULD BE PRACTICAL.",
     subtitle: "Concepts become powerful when you put them into practice.",
     description:
-      "Students should not only understand concepts. They should know how to apply them to build production-grade software, solve edge cases, and design scalable architectures.",
+      "Knowing ABAP syntax is not enough. Students learn to apply it the way SAP projects do: writing reports and enhancements, tuning code on HANA, and solving the kind of issues consultants handle every day.",
     badge: "Hands-on Sandboxes",
     visual: {
       type: "code",
-      title: "Real-World Distributed Pipeline",
-      codeSnippet: `// 01: Practical Microservice Architecture
-@Service
-public class LearningEngine {
-    public CareerOutcome transform(Student student) {
-        return student.applyPracticalKnowledge()
-                      .buildProductionCapstones()
-                      .evaluateWithAiReadiness();
-    }
-}`,
-      tag: "Spring Boot 3 + Kafka + React 19",
+      title: "ABAP on HANA, the practical way",
+      codeSnippet: `" 01: Push logic down to HANA with Open SQL
+SELECT vbeln, erdat, netwr, waerk
+  FROM vbak
+  WHERE erdat >= @lv_from
+    AND netwr > 0
+  ORDER BY erdat DESCENDING
+  INTO TABLE @DATA(lt_orders)
+  UP TO 50 ROWS.
+
+cl_salv_table=>factory(
+  IMPORTING r_salv_table = DATA(lo_alv)
+  CHANGING  t_table      = lt_orders ).
+lo_alv->display( ).`,
+      tag: "ABAP 7.5+ · S/4HANA · ALV",
     },
   },
   {
@@ -49,16 +53,16 @@ public class LearningEngine {
     title: "SKILLS CREATE OPPORTUNITIES.",
     subtitle: "Direct industry capability outweighs mere completion certificates.",
     description:
-      "JKS Learning focuses on developing skills that students can use in academics, projects, careers, and the real world — bridging the gap between classroom theory and enterprise readiness.",
+      "JKS Learning focuses on the SAP skills companies hire for, from core ABAP to S/4HANA development, so students move from classroom theory to project readiness.",
     badge: "Industry Competency",
     visual: {
       type: "skills",
-      title: "Enterprise Skill Matrix",
+      title: "SAP Skill Matrix",
       skillsList: [
-        { name: "Distributed Systems & Cloud", level: "Production Tier" },
-        { name: "Full Stack Architecture", level: "Industry Standard" },
-        { name: "AI-Evaluated Interview Readiness", level: "92nd Percentile" },
-        { name: "SAP S/4HANA Cloud Integration", level: "Enterprise Tier" },
+        { name: "Core ABAP & Data Dictionary", level: "Foundation" },
+        { name: "ABAP on HANA & CDS Views", level: "S/4HANA" },
+        { name: "OData, Fiori & RAP", level: "Modern SAP" },
+        { name: "AI-Evaluated Interview Readiness", level: "Consultant Roles" },
       ],
       tag: "Direct Job Placement Focus",
     },
@@ -70,7 +74,7 @@ public class LearningEngine {
     title: "EVERY STUDENT HAS POTENTIAL.",
     subtitle: "The right mentorship unlocks extraordinary talent.",
     description:
-      "Our goal is to provide the right learning environment, resources, guidance, and opportunities to help students move forward with confidence and clarity at every step.",
+      "Whether you are a fresher or switching into SAP from another role, we provide the guidance, practice and interview preparation to move forward with confidence at every step.",
     badge: "Personalized Growth",
     visual: {
       type: "mentorship",

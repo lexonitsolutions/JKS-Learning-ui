@@ -10,6 +10,7 @@ import {
   ExternalLink,
   GraduationCap,
   Link2,
+  Mail,
   MapPin,
   MessageSquare,
   Share2,
@@ -174,11 +175,27 @@ export function JobDetailView({ job, preview = false }: { job: Job; preview?: bo
             >
               Apply Now <ExternalLink className="h-4 w-4" />
             </a>
+          ) : job.recruiterEmail ? (
+            <a
+              href={`mailto:${job.recruiterEmail}?subject=${encodeURIComponent(`Application: ${job.title}`)}`}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E5EFF] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1649CC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E5EFF]"
+            >
+              <Mail className="h-4 w-4" /> Apply by email
+            </a>
           ) : external ? (
             <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
               No application link has been added for this job yet.
             </p>
           ) : null}
+
+          {!job.isExpired && job.recruiterEmail && (
+            <p className="mt-2.5 flex items-center gap-1.5 break-all text-xs text-[#696969] dark:text-slate-400">
+              <Mail className="h-3 w-3 shrink-0" />
+              <span>
+                Recruiter: <a className="font-semibold text-[#1E5EFF] hover:underline" href={`mailto:${job.recruiterEmail}`}>{job.recruiterEmail}</a>
+              </span>
+            </p>
+          )}
 
           {!job.isExpired && external && job.applyUrl && (
             <p className="mt-2.5 flex items-start gap-1.5 text-xs text-[#696969] dark:text-slate-400">

@@ -786,6 +786,8 @@ export default function ResumeBuilderPage() {
     certifications: resumeData.certifications.map((c) => ({ title: c.title, issuer: c.issuer })),
   };
   const applyAiBullet = (original: string, enhanced: string): boolean => {
+    // Worked out from the current resume (not inside a state updater, which
+    // React may run later or twice), so the result is reliable.
     const needle = original.trim();
     let found = false;
     const swap = (points: string[]) =>
@@ -796,16 +798,15 @@ export default function ResumeBuilderPage() {
         }
         return pt;
       });
-    setResumeData((prev) => {
-      const updated = {
-        ...prev,
-        experiences: prev.experiences.map((e) => ({ ...e, points: swap(e.points) })),
-        projects: prev.projects.map((p) => ({ ...p, points: swap(p.points) })),
-      };
-      if (found) saveToStorage(updated);
-      return found ? updated : prev;
-    });
-    return found;
+    const updated = {
+      ...resumeData,
+      experiences: resumeData.experiences.map((e) => ({ ...e, points: swap(e.points) })),
+      projects: resumeData.projects.map((p) => ({ ...p, points: swap(p.points) })),
+    };
+    if (!found) return false;
+    setResumeData(updated);
+    saveToStorage(updated);
+    return true;
   };
 
   // Load Sample Data

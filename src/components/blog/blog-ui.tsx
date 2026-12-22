@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TiltCard } from "@/components/interactions/tilt-card";
 import { Clock, ExternalLink } from "lucide-react";
 import type { BlogCard } from "@/lib/data/blog-api";
 
@@ -61,9 +62,12 @@ export function CategoryLabel({ post }: { post: BlogCard }) {
 
 export function BlogCardView({ post }: { post: BlogCard }) {
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgba(11,31,58,0.3)] dark:border-slate-800 dark:bg-surface-elevated">
+    <TiltCard className="h-full" rounded="rounded-3xl">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-[0_10px_40px_-28px_rgba(11,31,58,0.35)] transition-shadow duration-300 hover:shadow-[0_24px_60px_-28px_rgba(30,94,255,0.4)] dark:border-slate-800 dark:bg-surface-elevated">
       <div className="aspect-[16/9] overflow-hidden bg-slate-100 dark:bg-slate-800">
-        <Cover post={post} />
+        <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.06]">
+          <Cover post={post} />
+        </div>
       </div>
       <div className="flex flex-1 flex-col p-5">
         <CategoryLabel post={post} />
@@ -73,10 +77,18 @@ export function BlogCardView({ post }: { post: BlogCard }) {
           </Link>
         </h3>
         {post.excerpt && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#696969] dark:text-slate-400">{post.excerpt}</p>}
+        {post.tags.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {post.tags.slice(0, 3).map((t) => (
+              <span key={t} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">#{t}</span>
+            ))}
+          </div>
+        ) : null}
         <div className="mt-auto pt-4">
           <Meta post={post} />
         </div>
       </div>
     </article>
+    </TiltCard>
   );
 }

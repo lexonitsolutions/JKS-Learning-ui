@@ -238,7 +238,7 @@ export function StoriesExperience({
       <div className="ss-progress" aria-hidden="true" />
       <StoryHero featured={featured} faces={data?.items ?? []} total={total} onOpen={setOpenStory} />
 
-      <TechRibbon items={facets?.technologies.map((t) => t.value) ?? []} />
+      <TechRibbon items={facets?.technologies?.map((t) => t.value) ?? []} />
 
       <VideoShowcase placement="SUCCESS_STORIES" eyebrow="Watch" title="Stories on video" className="py-14" />
 

@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, KeyRound, Loader2, Plus, Power, Trash2, UserPlus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, ChevronDown, KeyRound, LayoutGrid, Loader2, Plus, Power, Settings2, Trash2, UserPlus } from "lucide-react";
+import { Modal } from "@/components/staff/ui";
 import { apiFetch, ApiError } from "@/lib/api/base-url";
 import { PasswordInput } from "@/components/common/password-input";
 import { NO_CHANGES, PageAccessModal } from "@/components/access/page-picker";
 import { applyNewAccountAccess, NewAccountAccess } from "@/components/access/new-account-access";
 import type { PageAccess } from "@/lib/api/access-api";
 import { EmailInput } from "@/components/common/email-input";
+import { StaffProfileEditor } from "@/components/admin/staff-profile-editor";
 
 const CARD = "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
 const LABEL = "block min-w-0 space-y-1 text-[11px] font-bold text-slate-600 dark:text-slate-300";
@@ -21,6 +24,9 @@ interface StaffMember {
   phone: string | null;
   status: string | null;
   createdAt: string;
+  managerId: string | null;
+  managerName: string | null;
+  department: string | null;
   followUpsTotal: number;
   followUpsThisMonth: number;
   promisedToPay: number;
@@ -35,12 +41,6 @@ interface StaffMember {
     createdAt: string;
   }[];
 }
-
-const OUTCOME_LABEL: Record<string, string> = {
-  PROMISED_TO_PAY: "Promised to Pay",
-  CALL_LATER: "Call Later",
-  UNREACHABLE: "Unreachable",
-};
 
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -59,7 +59,7 @@ export default function AdminStaffPage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [resetFor, setResetFor] = useState<StaffMember | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [saving, setSaving] = useState(false);
@@ -68,6 +68,7 @@ export default function AdminStaffPage() {
   const [accessFor, setAccessFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<StaffMember | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,7 +161,7 @@ export default function AdminStaffPage() {
         <div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white">Staff</h1>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Fee-collection staff accounts and the follow-up work each has logged.
+            Staff accounts, the students and leads assigned to each, and their follow-up work. Open a profile for the full picture.
           </p>
         </div>
         <button
@@ -204,6 +205,8 @@ export default function AdminStaffPage() {
       {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
 
       {accessFor ? <PageAccessModal userId={accessFor} onClose={() => setAccessFor(null)} /> : null}
+      {resetFor ? <ResetPasswordModal staffId={resetFor.id} name={resetFor.name} onClose={() => setResetFor(null)} onDone={setNotice} /> : null}
+      {editing ? <StaffProfileEditor staff={editing} onClose={() => setEditing(null)} onSaved={() => void load()} /> : null}
 
       <section className={CARD}>
         {loading ? (
@@ -213,68 +216,52 @@ export default function AdminStaffPage() {
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {staff.map((s) => (
-              <li key={s.id} className="py-3">
-                <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} className="grid w-full grid-cols-4 items-center gap-x-2 gap-y-3 text-left lg:flex lg:flex-wrap lg:gap-x-6">
-                  <div className="col-span-4 min-w-0 lg:min-w-[180px] lg:flex-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+              <li key={s.id} className="py-4 first:pt-1 last:pb-1">
+                <div className="grid w-full grid-cols-4 items-center gap-x-2 gap-y-3 lg:flex lg:flex-wrap lg:gap-x-6">
+                  <Link href={`/admin/staff/${s.id}`} className="group col-span-4 flex min-w-0 items-center gap-3 rounded-xl lg:min-w-[240px] lg:flex-1" title={`Open ${s.name}'s profile`}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-sm font-black text-white">
+                      {s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("")}
+                    </span>
+                    <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 transition-colors group-hover:text-[#1E5EFF] dark:text-white">
                       {s.name}
                       {s.status === "BLOCKED" ? (
                         <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">Deactivated</span>
                       ) : null}
                     </p>
                     <p className="break-all text-xs text-slate-500">{s.email}{s.phone ? ` · ${s.phone}` : ""}</p>
-                  </div>
+                    <p className="text-[11px] text-slate-400">
+                      {s.department ? `${s.department} · ` : ""}
+                      {s.managerName ? `Reports to ${s.managerName} · ` : ""}
+                      Last active {day(s.lastActiveAt)}
+                    </p>
+                    </div>
+                  </Link>
                   <Stat label="Follow-ups (month)" value={s.followUpsThisMonth} />
                   <Stat label="Total" value={s.followUpsTotal} />
                   <Stat label="Promised to pay" value={s.promisedToPay} />
                   <Stat label="Open leads" value={s.assignedLeads} />
-                  <div className="col-span-3 text-xs text-slate-500">Last active {day(s.lastActiveAt)}</div>
-                  <ChevronDown className={`h-4 w-4 justify-self-end text-slate-400 transition-transform ${open === s.id ? "rotate-180" : ""}`} />
-                </button>
-
-                {open === s.id ? (
-                  <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/60">
-                    <p className="text-slate-500">
-                      Phone: {s.phone ?? "—"} · Status: {s.status ?? "ACTIVE"} · Joined {day(s.createdAt)}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === s.id}
-                        onClick={() => act(s, "toggle")}
-                        className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-white disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
-                      >
-                        <Power className="h-3.5 w-3.5" /> {s.status === "BLOCKED" ? "Reactivate" : "Deactivate"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === s.id}
-                        onClick={() => act(s, "delete")}
-                        className="flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
-                      </button>
-                    </div>
-                    <ResetPassword staffId={s.id} name={s.name} />
-                    <button type="button" onClick={() => setAccessFor(s.id)} className="mt-2 flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-                      Page access
+                  <div className="col-span-4 flex items-center justify-end gap-2">
+                    <Link href={`/admin/staff/${s.id}`} className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700">
+                      View profile <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(s)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      Edit
                     </button>
-                    <p className="mt-3 font-bold text-slate-700 dark:text-slate-200">Recent follow-ups</p>
-                    {s.recentFollowUps.length === 0 ? (
-                      <p className="mt-1 text-slate-500">Nothing logged yet.</p>
-                    ) : (
-                      <ul className="mt-1 space-y-1.5">
-                        {s.recentFollowUps.map((f) => (
-                          <li key={f.id} className="text-slate-600 dark:text-slate-300">
-                            <span className="font-semibold">{f.studentName}</span> — {OUTCOME_LABEL[f.outcome] ?? f.outcome}
-                            {f.promisedDate ? ` (promised ${day(f.promisedDate)})` : ""}
-                            {f.notes ? `: ${f.notes}` : ""} <span className="text-slate-400">· {day(f.createdAt)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <ManageMenu
+                      member={s}
+                      busy={busyId === s.id}
+                      onReset={() => setResetFor(s)}
+                      onAccess={() => setAccessFor(s.id)}
+                      onToggle={() => act(s, "toggle")}
+                      onDelete={() => act(s, "delete")}
+                    />
                   </div>
-                ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -284,21 +271,156 @@ export default function AdminStaffPage() {
   );
 }
 
-function ResetPassword({ staffId, name }: { staffId: string; name: string }) {
+/**
+ * The "Manage" dropdown on a staff row: account actions in a menu anchored
+ * to the button (opens upwards near the bottom of the window). Closes on an
+ * outside click, Escape, or after an action.
+ */
+function ManageMenu({
+  member,
+  busy,
+  onReset,
+  onAccess,
+  onToggle,
+  onDelete,
+}: {
+  member: StaffMember;
+  busy: boolean;
+  onReset: () => void;
+  onAccess: () => void;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const blocked = member.status === "BLOCKED";
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    root.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const toggle = () => {
+    const r = button.current?.getBoundingClientRect();
+    setUp(!!r && window.innerHeight - r.bottom < 300 && r.top > 300);
+    setOpen((o) => !o);
+  };
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? []);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+
+  const item =
+    "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800/70 dark:focus-visible:bg-slate-800/70";
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        ref={button}
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+          open
+            ? "border-[#2563EB] bg-blue-50 text-[#2563EB] dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300"
+            : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+        }`}
+      >
+        <Settings2 className="h-3.5 w-3.5" /> Manage
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label={`Manage ${member.name}`}
+          onKeyDown={onMenuKey}
+          className={`absolute right-0 z-50 w-[272px] origin-top-right rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_48px_-12px_rgba(11,31,58,0.28)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_18px_48px_-12px_rgba(0,0,0,0.7)] ${
+            up ? "bottom-full mb-2" : "top-full mt-2"
+          }`}
+          style={{ animation: "jks-menu-in .16s cubic-bezier(.2,.8,.2,1)" }}
+        >
+          <style>{`@keyframes jks-menu-in { from { opacity: 0; transform: translateY(${up ? 4 : -4}px) scale(.98); } to { opacity: 1; transform: none; } }`}</style>
+          <div className="px-3 pb-2 pt-1.5">
+            <p className="truncate text-xs font-black text-slate-900 dark:text-white">{member.name}</p>
+            <p className="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">
+              {blocked ? "Deactivated" : "Active"} · Joined {day(member.createdAt)}
+            </p>
+          </div>
+          <div className="h-px bg-slate-100 dark:bg-slate-800" />
+          <div className="py-1">
+            <button type="button" role="menuitem" className={item} onClick={pick(onReset)}>
+              <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+              <span>
+                <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">Reset password</span>
+                <span className="block text-[10.5px] text-slate-500 dark:text-slate-400">Set a new sign-in password</span>
+              </span>
+            </button>
+            <button type="button" role="menuitem" className={item} onClick={pick(onAccess)}>
+              <LayoutGrid className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+              <span>
+                <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">Page access</span>
+                <span className="block text-[10.5px] text-slate-500 dark:text-slate-400">Choose which pages they can open</span>
+              </span>
+            </button>
+            <button type="button" role="menuitem" disabled={busy} className={item} onClick={pick(onToggle)}>
+              <Power className={`mt-0.5 h-4 w-4 shrink-0 ${blocked ? "text-emerald-600" : "text-amber-600"}`} />
+              <span>
+                <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{blocked ? "Reactivate account" : "Deactivate account"}</span>
+                <span className="block text-[10.5px] text-slate-500 dark:text-slate-400">{blocked ? "Let them sign in again" : "Stop them signing in; keeps their records"}</span>
+              </span>
+            </button>
+          </div>
+          <div className="h-px bg-slate-100 dark:bg-slate-800" />
+          <div className="pt-1">
+            <button type="button" role="menuitem" disabled={busy} className={`${item} hover:!bg-rose-50 focus-visible:!bg-rose-50 dark:hover:!bg-rose-950/30 dark:focus-visible:!bg-rose-950/30`} onClick={pick(onDelete)}>
+              <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <span>
+                <span className="block text-xs font-bold text-rose-600 dark:text-rose-400">Delete account</span>
+                <span className="block text-[10.5px] text-slate-500 dark:text-slate-400">Permanent; follow-ups stay on records</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ResetPasswordModal({ staffId, name, onClose, onDone }: { staffId: string; name: string; onClose: () => void; onDone: (text: string) => void }) {
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null);
-
-  const close = () => {
-    setOpen(false);
-    setPassword("");
-  };
+  const [failure, setFailure] = useState<string | null>(null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMessage(null);
+    setFailure(null);
     try {
       const res = await apiFetch(`/admin/staff/${staffId}/password`, {
         method: "PATCH",
@@ -306,45 +428,30 @@ function ResetPassword({ staffId, name }: { staffId: string; name: string }) {
         body: JSON.stringify({ password }),
       });
       if (!res.ok) throw new Error(await errorMessage(res, "Could not reset the password."));
-      close();
-      setMessage({ text: `Password changed. Give ${name} the new password.` });
+      onDone(`Password changed. Give ${name} the new password.`);
+      onClose();
     } catch (err) {
-      setMessage({ text: err instanceof Error ? err.message : "Could not reset the password.", failed: true });
+      setFailure(err instanceof Error ? err.message : "Could not reset the password.");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="mt-3">
-      {open ? (
-        <form onSubmit={save} className="flex flex-wrap items-center gap-2">
-          <div className="w-full sm:w-72">
-            <PasswordInput className={INPUT} required autoFocus minLength={5} maxLength={128} autoComplete="new-password" aria-label={`New password for ${name}`} placeholder="New password (min 5)" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <button disabled={saving} className="rounded-lg bg-[#2563EB] px-3 py-2 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50">
-            {saving ? "Saving…" : "Save new password"}
-          </button>
-          <button type="button" onClick={close} className="rounded-lg px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800">
+    <Modal title={`Reset password for ${name}`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <PasswordInput className={INPUT} required autoFocus minLength={5} maxLength={128} autoComplete="new-password" aria-label={`New password for ${name}`} placeholder="New password (min 5 characters)" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {failure ? <p role="alert" className="text-xs font-semibold text-rose-600">{failure}</p> : null}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
             Cancel
           </button>
-        </form>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            setMessage(null);
-          }}
-          className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <KeyRound className="h-3.5 w-3.5" /> Reset password
-        </button>
-      )}
-      {message ? (
-        <p role="status" className={`mt-2 font-semibold ${message.failed ? "text-rose-600" : "text-emerald-600"}`}>{message.text}</p>
-      ) : null}
-    </div>
+          <button disabled={saving} className="rounded-lg bg-[#2563EB] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50">
+            {saving ? "Saving…" : "Save new password"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

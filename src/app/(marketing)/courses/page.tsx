@@ -1,7 +1,5 @@
-import Link from "next/link";
-import { CourseCard } from "@/components/marketing/course-card";
 import { Reveal } from "@/lib/motion/reveal";
-import { fetchDbCourses, TRACKS } from "@/lib/data/courses";
+import { fetchDbCourses } from "@/lib/data/courses";
 
 import { CourseCatalogGrid } from "./course-catalog-grid";
 import { VideoShowcase } from "@/components/video/video-showcase";
@@ -18,45 +16,28 @@ export default async function CoursesPage({
   const courses = await fetchDbCourses();
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-16 lg:px-16">
-      <Reveal>
-        <span className="text-label text-primary-blue">Course Marketplace</span>
-        <h1 className="text-h1 mt-2 text-text-heading">All Courses</h1>
-        <p className="mt-3 max-w-xl text-text-body">
-          Structured, project-based tracks across Full Stack, Frontend, and SAP —
-          every course includes free demo lessons and an AI mock interview module.
-        </p>
-      </Reveal>
+    <div className="relative isolate">
+      <div aria-hidden className="jks-mesh" />
+      <div aria-hidden className="jks-grain" />
+      <div className="mx-auto max-w-[1280px] px-6 pb-16 pt-14 lg:px-16">
+        <Reveal>
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200/70 bg-white/70 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1E5EFF] backdrop-blur dark:border-blue-900/60 dark:bg-slate-900/60 dark:text-blue-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1E5EFF]" /> SAP programmes
+          </span>
+          <h1 className="mt-4 text-4xl font-black tracking-tight text-slate-900 dark:text-white sm:text-5xl">
+            Learn SAP the way{" "}
+            <span className="bg-gradient-to-r from-[#1E5EFF] via-indigo-500 to-violet-500 bg-clip-text text-transparent">projects run it</span>
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
+            Hands-on SAP ABAP and S/4HANA courses built around real implementation work. Every course includes
+            free demo lessons, guided project milestones and an AI mock interview made for SAP roles.
+          </p>
+        </Reveal>
 
-      <div className="mt-8 flex flex-wrap gap-2">
-        <Link
-          href="/courses"
-          className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-            !track
-              ? "border-primary-blue bg-primary-fill text-white"
-              : "border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary text-text-body dark:text-slate-300 hover:border-primary-blue/50 dark:hover:border-blue-500/50"
-          }`}
-        >
-          All
-        </Link>
-        {TRACKS.map((t) => (
-          <Link
-            key={t}
-            href={`/courses?track=${encodeURIComponent(t)}`}
-            className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-              track === t
-                ? "border-primary-blue bg-primary-fill text-white"
-                : "border-border dark:border-slate-800/80 bg-white dark:bg-surface-secondary text-text-body dark:text-slate-300 hover:border-primary-blue/50 dark:hover:border-blue-500/50"
-            }`}
-          >
-            {t}
-          </Link>
-        ))}
+        <CourseCatalogGrid initialCourses={courses} track={track} />
+
+        <VideoShowcase placement="COURSES" eyebrow="Watch" title="Hear from our learners" className="mt-20 !px-0" />
       </div>
-
-      <CourseCatalogGrid initialCourses={courses} track={track} />
-
-      <VideoShowcase placement="COURSES" eyebrow="Watch" title="Hear from our learners" className="mt-20 !px-0" />
     </div>
   );
 }

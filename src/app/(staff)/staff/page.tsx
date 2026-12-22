@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getMyDay, type WorkQueue } from "@/lib/api/staff-work-api";
 import { useAccess } from "@/lib/access/use-access";
 import { BTN, BTN_GHOST, CARD, ContactButtons, MUTED, Page, Status, useLoad } from "@/components/staff/ui";
+import { LeadStatusManagerButton, LeadStatusSelect } from "@/components/crm/lead-status";
 
 const GROUPS: { key: WorkQueue["group"]; name: string }[] = [
   { key: "LEADS", name: "My leads" },
@@ -23,6 +24,8 @@ const TONE: Record<WorkQueue["priority"], string> = {
 
 function Queue({ q }: { q: WorkQueue }) {
   const [open, setOpen] = useState(false);
+  // Status changes are shown at once; the next refresh re-sorts the queues.
+  const [changed, setChanged] = useState<Record<string, NonNullable<WorkQueue["items"][number]["lead"]>>>({});
   return (
     <section className={CARD}>
       <button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -37,7 +40,17 @@ function Queue({ q }: { q: WorkQueue }) {
                 <Link href={i.href} className="text-xs font-bold text-slate-900 hover:underline dark:text-white">{i.title}</Link>
                 <p className={`text-[11px] ${MUTED}`}>{i.detail}</p>
               </div>
-              {i.phone ? <ContactButtons phone={i.phone} name={i.title} about={i.detail.split(" · ")[0]} /> : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {i.lead ? (
+                  <LeadStatusSelect
+                    leadId={i.id}
+                    status={(changed[i.id] ?? i.lead).status}
+                    statusOptionId={(changed[i.id] ?? i.lead).statusOptionId}
+                    onChanged={(next) => setChanged((c) => ({ ...c, [i.id]: next }))}
+                  />
+                ) : null}
+                {i.phone ? <ContactButtons phone={i.phone} name={i.title} about={i.detail.split(" · ")[0]} /> : null}
+              </div>
             </li>
           ))}
           {q.count > q.items.length ? <li className={`pt-2 text-[11px] ${MUTED}`}>Showing the first {q.items.length} of {q.count}.</li> : null}
@@ -106,7 +119,10 @@ export default function StaffMyDayPage() {
             if (!queues.length) return null;
             return (
               <div key={g.key}>
-                <h2 className={`mb-2 text-xs font-black uppercase tracking-wide ${MUTED}`}>{g.name}</h2>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className={`text-xs font-black uppercase tracking-wide ${MUTED}`}>{g.name}</h2>
+                  {g.key === "LEADS" ? <LeadStatusManagerButton /> : null}
+                </div>
                 <div className="grid items-start gap-3 lg:grid-cols-2">
                   {queues.map((q) => <Queue key={q.key} q={q} />)}
                 </div>

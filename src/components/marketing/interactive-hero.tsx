@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, Sparkles, BrainCircuit, Users, Award, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { getGsap } from "@/lib/motion/gsap";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
+import { HeroCharacter } from "./hero-character";
 
 export function InteractiveHero() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -14,6 +15,7 @@ export function InteractiveHero() {
   const badgeLeftRef = useRef<HTMLDivElement>(null);
   const badgeRightRef = useRef<HTMLDivElement>(null);
   const badgeBottomRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -144,29 +146,23 @@ export function InteractiveHero() {
         style={{ background: "radial-gradient(circle, rgba(6, 182, 212, 0.25), transparent 70%)" }}
       />
 
+      {/* Small 3D student who walks in and sits on the headline (lazy, client-only) */}
+      <HeroCharacter sectionRef={containerRef} headingRef={headingRef} />
+
       {/* Hero Header Text Content */}
       <div className="relative z-20 mx-auto max-w-5xl px-4 sm:px-6 text-center">
-        {/* Eyebrow Pill with JKS Brand Blue */}
-        <motion.div
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="inline-flex max-w-full items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-blue-200/90 dark:border-blue-800/60 bg-white/90 dark:bg-surface-secondary/90 px-3 sm:px-4 py-1.5 text-center text-[11px] sm:text-xs leading-snug font-semibold text-[#1E5EFF] dark:text-blue-400 shadow-[0_2px_12px_rgba(30,94,255,0.08)] backdrop-blur-md"
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 fill-[#1E5EFF] dark:fill-blue-400 text-[#1E5EFF] dark:text-blue-400" />
-          <span>Anti-Skip Enforced · AI Interview Ready · Verified Credentials</span>
-        </motion.div>
-
         {/* Large Editorial Headline using JKS Brand Colors */}
         <motion.h1
+          ref={headingRef}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.1, ease: "easeOut" }}
-          className="mt-5 text-[1.65rem] min-[380px]:text-3xl sm:text-5xl lg:text-[62px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] break-words"
+          className="mt-10 sm:mt-12 text-[1.65rem] min-[380px]:text-3xl sm:text-5xl lg:text-[62px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] break-words"
         >
-          Career-Ready IT Mastery{" "}
+          Career-Ready SAP Mastery{" "}
+          <br className="hidden lg:block" />
           <span className="font-serif italic font-normal bg-gradient-to-r from-[#1E5EFF] via-[#2563EB] to-cyan-500 dark:from-blue-400 dark:via-blue-500 dark:to-cyan-400 bg-clip-text text-transparent">
-            Trained On Real Projects
+            On Real Projects
           </span>{" "}
           & AI Mocks
         </motion.h1>
@@ -178,7 +174,7 @@ export function InteractiveHero() {
           transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
           className="mx-auto mt-4 sm:mt-5 max-w-2xl text-xs sm:text-base font-normal text-slate-600 dark:text-slate-300 leading-relaxed"
         >
-          Step-by-step Full Stack (Java, .NET, Frontend), Cloud &amp; SAP engineering. Anti-skip video protection ensures authentic completion, verified project milestones, and adaptive AI mock interviews that lead to tier-1 job offers.
+          Hands-on SAP ABAP and S/4HANA training built around real implementation work, from ABAP on HANA, CDS views and OData to Fiori and RAP. Practise on guided project milestones, then rehearse with AI mock interviews made for SAP consultant roles.
         </motion.p>
 
         {/* CTA Buttons */}
