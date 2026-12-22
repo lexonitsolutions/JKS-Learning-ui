@@ -171,25 +171,17 @@ export default function AdminVideosPage() {
     <>
       <DashboardTopbar title="Website Videos & Reviews" subtitle="Add YouTube videos and Shorts, choose where they appear and check Google reviews." />
       <div className="flex-1 space-y-4 p-4 pt-3 sm:p-6 lg:p-8 lg:pt-4">
-        {google && (
-          <div className={`flex items-start gap-2.5 rounded-2xl border p-4 text-xs ${google.available ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"}`}>
+        {/* Only a genuine failure from Google is surfaced; setup hints are not shown here. */}
+        {google && (google.available || (google.hasApiKey && google.hasPlaceId && google.error)) ? (
+          <div className={`flex items-start gap-2.5 rounded-2xl border p-3 text-xs ${google.available ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"}`}>
             {google.available ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
-            <div>
-              <p className="font-bold">
-                {google.available
-                  ? `Google reviews connected: ${google.reviewCount} review(s) from ${google.placeName}`
-                  : "Google reviews are not showing on the homepage"}
-              </p>
-              {!google.available && (
-                <p className="mt-0.5">
-                  {!google.hasApiKey || !google.hasPlaceId
-                    ? `Set ${[!google.hasApiKey && "GOOGLE_PLACES_API_KEY", !google.hasPlaceId && "GOOGLE_PLACE_ID"].filter(Boolean).join(" and ")} in the backend environment (Google Cloud: enable "Places API (New)"), then restart the API.`
-                    : google.error || "Google did not return any reviews."}
-                </p>
-              )}
-            </div>
+            <p className="font-semibold">
+              {google.available
+                ? `Google reviews connected: ${google.reviewCount} review(s) from ${google.placeName}`
+                : `Google reviews could not be loaded: ${google.error}`}
+            </p>
           </div>
-        )}
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <select value={placement} onChange={(e) => setPlacement(e.target.value as typeof placement)} aria-label="Filter by placement" className={`${TPL_INPUT} !w-auto`}>

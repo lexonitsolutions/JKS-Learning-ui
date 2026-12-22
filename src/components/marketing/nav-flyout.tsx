@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { fetchDbCourses, type Course } from "@/lib/data/courses";
 import { fetchPublicEvents, type EventItem } from "@/lib/data/events-api";
-import { HOMEPAGE_TESTIMONIALS } from "@/lib/data/testimonials";
+import { isSampleStory, queryStories, type PublicStory } from "@/lib/data/success-stories-api";
 
 export type FlyoutKey = "courses" | "events" | "ai" | "stories" | "about";
 
@@ -26,9 +26,15 @@ export type FlyoutKey = "courses" | "events" | "ai" | "stories" | "about";
 
 let coursesPromise: Promise<Course[]> | null = null;
 let eventsPromise: Promise<EventItem[]> | null = null;
+let storiesPromise: Promise<PublicStory[]> | null = null;
 
 const loadCourses = () => (coursesPromise ??= fetchDbCourses().catch(() => []));
 const loadEvents = () => (eventsPromise ??= fetchPublicEvents().catch(() => []));
+/** Published stories in the admin's order, without the built-in sample stories. */
+const loadStories = () =>
+  (storiesPromise ??= queryStories({ pageSize: 8 })
+    .then((p) => p.items.filter((s) => !isSampleStory(s)))
+    .catch(() => []));
 
 /** Most-enrolled first, then best rated - the real signal of "popular". */
 export function pickPopularCourses(courses: Course[], limit = 4): Course[] {
@@ -270,7 +276,16 @@ function AiPanel() {
 }
 
 function StoriesPanel() {
-  const stories = HOMEPAGE_TESTIMONIALS.slice(0, 2);
+  const [stories, setStories] = useState<PublicStory[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadStories().then((s) => live && setStories(s));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const shown = stories?.slice(0, 2) ?? null;
+
   return (
     <>
       <Intro
@@ -281,17 +296,49 @@ function StoriesPanel() {
         cta="Read all stories"
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-3">
-        {stories.map((s) => (
-          <motion.div key={s.id} variants={item}>
-            <Link href="/success-stories" className={`${card} h-full`}>
-              <Quote className="h-4 w-4 text-primary-blue/60" />
-              <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{s.quote}</p>
-              <p className="mt-3 text-[11px] font-bold text-slate-900 dark:text-white">
-                {s.name} <span className="font-medium text-slate-500 dark:text-slate-400">· {s.role}, {s.placedCompany}</span>
-              </p>
-            </Link>
-          </motion.div>
-        ))}
+        {shown === null ? (
+          <Skeleton n={2} />
+        ) : shown.length === 0 ? (
+          <Empty text="Success stories are on their way. Check back soon." />
+        ) : (
+          shown.map((s) => {
+            const quote = s.testimonial || s.summary || s.title;
+            const role = [s.currentRole, s.company].filter(Boolean).join(", ");
+            return (
+              <motion.div key={s.id} variants={item}>
+                <Link href="/success-stories" className={`${card} h-full`}>
+                  <div className="flex items-center gap-3">
+                    {s.studentPhotoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote photo of any host, small avatar
+                      <img src={s.studentPhotoUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800" loading="lazy" />
+                    ) : (
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-primary-blue dark:bg-blue-950/50 dark:text-blue-300">
+                        {s.studentName
+                          .split(/\s+/)
+                          .map((w) => w[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-bold text-slate-900 dark:text-white">{s.studentName}</p>
+                      {role ? <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{role}</p> : null}
+                    </div>
+                    {s.video ? (
+                      <span className="ml-auto shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-primary-blue dark:bg-blue-950/50 dark:text-blue-300">Video</span>
+                    ) : null}
+                  </div>
+                  <p className="mt-3 flex gap-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-blue/60" />
+                    <span className="line-clamp-3">{quote}</span>
+                  </p>
+                  {s.course ? <p className="mt-2 truncate text-[10px] font-semibold uppercase tracking-wide text-primary-blue dark:text-blue-400">{s.course}</p> : null}
+                </Link>
+              </motion.div>
+            );
+          })
+        )}
       </div>
     </>
   );

@@ -8,8 +8,47 @@ export type ResolvedTheme = "light" | "dark";
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
+  /** `origin` (viewport px) is where the corner-sweep reveal starts, e.g. the clicked button. */
+  setTheme: (theme: Theme, origin?: ThemeOrigin) => void;
+  toggleTheme: (origin?: ThemeOrigin) => void;
+}
+
+export interface ThemeOrigin {
+  x: number;
+  y: number;
+}
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
+};
+
+/**
+ * Runs `apply` inside a view transition so the new theme is revealed as a
+ * circle growing from `origin` (default: the top-right corner) to the far
+ * corner. Falls back to an instant switch without the API or for reduced motion.
+ */
+function withThemeSweep(apply: () => void, origin?: ThemeOrigin) {
+  const doc = document as ViewTransitionDoc;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!doc.startViewTransition || reduce) {
+    apply();
+    return;
+  }
+  const x = origin?.x ?? window.innerWidth;
+  const y = origin?.y ?? 0;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const root = document.documentElement;
+  root.classList.add("theme-sweeping");
+  const transition = doc.startViewTransition(apply);
+  transition.ready
+    .then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    })
+    .catch(() => {});
+  transition.finished.finally(() => root.classList.remove("theme-sweeping"));
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -80,21 +119,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => mediaQuery.removeEventListener("change", handleChange);
   }, [theme, mounted]);
 
-  const setTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
+  const setTheme = useCallback((newTheme: Theme, origin?: ThemeOrigin) => {
     try {
       localStorage.setItem(STORAGE_KEY, newTheme);
     } catch {}
 
     const resolved = newTheme === "system" ? getSystemTheme() : newTheme;
-    setResolvedTheme(resolved);
-    applyThemeClass(resolved);
+    const apply = () => {
+      setThemeState(newTheme);
+      setResolvedTheme(resolved);
+      applyThemeClass(resolved);
+    };
+    // Only sweep when the colours actually change.
+    if (resolved !== (document.documentElement.classList.contains("dark") ? "dark" : "light")) withThemeSweep(apply, origin);
+    else apply();
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    const nextTheme: Theme = resolvedTheme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-  }, [resolvedTheme, setTheme]);
+  const toggleTheme = useCallback(
+    (origin?: ThemeOrigin) => {
+      const nextTheme: Theme = resolvedTheme === "dark" ? "light" : "dark";
+      setTheme(nextTheme, origin);
+    },
+    [resolvedTheme, setTheme],
+  );
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>

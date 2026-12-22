@@ -98,3 +98,40 @@ export const exportStudentTrackers = (studentId: string, filters: ExportFilters,
 /** Admin: many students in one workbook. */
 export const exportAllTrackers = (filters: ExportFilters) =>
   download("/tracker/admin/export", { ...filters }, "student-trackers");
+
+export interface TrackerProgressMetrics {
+  score: number;
+  grade: "Excellent" | "Good" | "Fair" | "Needs attention" | "Not started";
+  entries: number;
+  completed: number;
+  inProgress: number;
+  pending: number;
+  hours: number;
+  activeDays14: number;
+  activeDays7: number;
+  streak: number;
+  lastEntryDate: string | null;
+  daysSinceLastEntry: number | null;
+  parts: { completion: number; consistency: number; recency: number; effort: number };
+  activity: { date: string; entries: number; hours: number }[];
+}
+
+export interface TrackerCourseProgress {
+  enrollmentId: string;
+  courseId: string;
+  courseTitle: string;
+  courseSlug: string;
+  revision: number;
+  updatedAt: string | null;
+  metrics: TrackerProgressMetrics;
+  insight: { summary: string; strengths: string[]; focus: string[]; generatedAt: string; revision: number } | null;
+  insightStale: boolean;
+}
+
+export interface TrackerInsights {
+  overallScore: number;
+  courses: TrackerCourseProgress[];
+}
+
+/** Progress score worked out from the tracker sheets, with an AI review. */
+export const fetchTrackerInsights = (scope: TrackerScope) => request<TrackerInsights>(`${base(scope)}/insights`);

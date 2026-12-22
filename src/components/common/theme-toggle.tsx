@@ -4,6 +4,12 @@ import React, { useEffect, useState } from "react";
 import { Sun, Moon, Laptop } from "lucide-react";
 import { useTheme } from "@/lib/theme/theme-context";
 
+/** Centre of the clicked control, where the theme reveal starts. */
+function originOf(e: React.MouseEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
 interface ThemeToggleProps {
   className?: string;
   showLabel?: boolean;
@@ -54,7 +60,7 @@ export function ThemeToggle({
       >
         <button
           type="button"
-          onClick={() => setTheme("light")}
+          onClick={(e) => setTheme("light", originOf(e))}
           className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
             theme === "light"
               ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
@@ -68,7 +74,7 @@ export function ThemeToggle({
 
         <button
           type="button"
-          onClick={() => setTheme("dark")}
+          onClick={(e) => setTheme("dark", originOf(e))}
           className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
             theme === "dark"
               ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
@@ -82,7 +88,7 @@ export function ThemeToggle({
 
         <button
           type="button"
-          onClick={() => setTheme("system")}
+          onClick={(e) => setTheme("system", originOf(e))}
           className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
             theme === "system"
               ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
@@ -100,7 +106,7 @@ export function ThemeToggle({
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={(e) => toggleTheme(originOf(e))}
       className={`relative flex h-9 w-9 items-center justify-center rounded-xl ${shellClasses} transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${className}`}
       aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
       title={`Switch to ${isDark ? "light" : "dark"} mode`}

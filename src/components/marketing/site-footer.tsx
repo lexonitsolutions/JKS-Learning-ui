@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { JksLogo } from "@/components/common/jks-logo";
+import { SocialLinks } from "@/components/common/social-links";
 
 const COLUMNS = [
   {
@@ -37,9 +38,11 @@ export function SiteFooter() {
           <div className="col-span-2">
             <JksLogo size="md" variant="dark" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
-              Career-focused IT upskilling with structured courses and AI-powered
-              interview readiness for Full Stack, Frontend, and SAP professionals.
+              Hands-on SAP ABAP and S/4HANA training with real project work and
+              AI-powered interview readiness for SAP consultant roles.
             </p>
+            <p className="mt-6 text-xs font-bold uppercase tracking-wider text-slate-200 dark:text-white">Follow us</p>
+            <SocialLinks className="mt-3" />
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title}>

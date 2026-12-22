@@ -3,16 +3,22 @@
 import { useState } from "react";
 import { Loader2, Send, ShoppingCart, Ticket } from "lucide-react";
 import type { AccessKind } from "@/lib/data/ai-api";
-import { requestInterviewAttempts, type InterviewOverview } from "@/lib/data/interview-api";
+import type { AttemptAllowance, AttemptRequest } from "@/lib/data/interview-api";
+import { INTERVIEW_ATTEMPTS_API, type AttemptsApi } from "@/lib/data/attempts-api";
 import { ModalShell, TPL_BTN, TPL_BTN_GHOST, TPL_INPUT } from "@/components/admin/question-templates/modal-shell";
 
 interface Props {
-  overview: InterviewOverview;
+  overview: { allowance: AttemptAllowance; requests: AttemptRequest[] };
   onChanged: () => void | Promise<void>;
+  /** Which attempts these are; mock interviews unless given. */
+  api?: AttemptsApi;
+  /** What one attempt does, e.g. "take another interview". */
+  action?: string;
 }
 
 /** Attempts allowed, used and remaining, with a way to ask for more. */
-export function AttemptsPanel({ overview, onChanged }: Props) {
+export function AttemptsPanel({ overview, onChanged, api = INTERVIEW_ATTEMPTS_API, action = "take another interview" }: Props) {
+  const short = api.noun === "mock interview" ? "interview" : api.noun;
   const { allowance, requests } = overview;
   const pending = requests.find((r) => r.status === "PENDING");
   const lastDecided = requests.find((r) => r.status !== "PENDING");
@@ -31,7 +37,7 @@ export function AttemptsPanel({ overview, onChanged }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await requestInterviewAttempts(count, message.trim() || undefined, open ?? "ACCESS");
+      await api.requestAttempts(count, message.trim() || undefined, open ?? "ACCESS");
       setOpen(null);
       setMessage("");
       await onChanged();
@@ -71,7 +77,7 @@ export function AttemptsPanel({ overview, onChanged }: Props) {
         ) : (
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setOpen("ACCESS")} className={TPL_BTN_GHOST}>
-              <Ticket className="h-3.5 w-3.5" /> Request interview access
+              <Ticket className="h-3.5 w-3.5" /> Request more attempts
             </button>
             <button type="button" onClick={() => setOpen("PURCHASE")} className={TPL_BTN}>
               <ShoppingCart className="h-3.5 w-3.5" /> Buy &amp; use it
@@ -82,8 +88,8 @@ export function AttemptsPanel({ overview, onChanged }: Props) {
       {allowance.remaining === 0 && !pending && (
         <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
           {allowance.total === 0
-            ? "No interview attempts have been assigned to you yet. Ask your administrator for them."
-            : "You have used all your attempts. Request more to take another interview."}
+            ? `No ${short} attempts have been assigned to you yet. Ask your administrator for them.`
+            : `You have used all your attempts. Request more to ${action}.`}
         </p>
       )}
       {lastDecided && !pending && (
@@ -95,7 +101,7 @@ export function AttemptsPanel({ overview, onChanged }: Props) {
 
       {open && (
         <ModalShell
-          title={open === "PURCHASE" ? "Buy interview attempts" : "Request more interview access"}
+          title={open === "PURCHASE" ? `Buy ${short} attempts` : `Request more ${short} attempts`}
           subtitle={
             open === "PURCHASE"
               ? "No online payment is taken here. An administrator approves your purchase before it can be used."

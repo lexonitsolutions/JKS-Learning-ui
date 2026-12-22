@@ -41,6 +41,8 @@ export interface QueueItem {
   detail: string;
   phone?: string | null;
   href: string;
+  /** Lead items only. */
+  lead?: { status: import("@/lib/data/leads-api").LeadStatus; statusOptionId: string | null };
 }
 
 export interface WorkQueue {
@@ -89,10 +91,14 @@ export type CandidateStatus =
   | "PAYMENT_COMPLETED"
   | "COURSE_COMPLETED"
   | "DROPPED"
-  | "ON_HOLD";
+  | "ON_HOLD"
+  /** Registered on the site, not enrolled in any course yet. */
+  | "REGISTERED";
 
 export interface Candidate {
-  enrollmentId: string;
+  /** null for a registered student who has not enrolled yet. */
+  enrollmentId: string | null;
+  userId: string;
   studentName: string;
   studentEmail: string;
   studentPhone: string | null;
@@ -107,16 +113,113 @@ export interface Candidate {
   nextDueDate: string | null;
   nextInstallmentItemId: string | null;
   nextFollowUpAt: string | null;
-  payments: { amountCents: number; createdAt: string; paymentType: string | null }[];
+  /** Latest logged follow-up status and who logged it. */
+  followUpStatus: string | null;
+  followUpStatusAt: string | null;
+  followUpStatusBy: string | null;
+  enrolledAt: string;
+  payments: {
+    id?: string;
+    amountCents: number;
+    createdAt: string;
+    paymentType: string | null;
+    transactionRef?: string | null;
+    notes?: string | null;
+  }[];
   followUps: {
     id: string;
     outcome: string;
     notes: string | null;
     staffName: string;
+    channel?: string | null;
     createdAt: string;
     nextFollowUpAt: string | null;
   }[];
 }
+
+/** Follow-up statuses a staff member can log against a student. */
+export const STUDENT_FOLLOW_UP_STATUSES = [
+  { value: "ATTENDING_CLASSES", label: "Attending classes", tone: "emerald" },
+  { value: "IRREGULAR", label: "Irregular attendance", tone: "amber" },
+  { value: "NEEDS_SUPPORT", label: "Needs support", tone: "amber" },
+  { value: "PROMISED_TO_PAY", label: "Promised to pay", tone: "blue" },
+  { value: "CALL_LATER", label: "Call later", tone: "blue" },
+  { value: "UNREACHABLE", label: "Unreachable", tone: "rose" },
+  { value: "NOT_INTERESTED", label: "Not interested", tone: "rose" },
+  { value: "PLACEMENT_READY", label: "Placement ready", tone: "violet" },
+  { value: "PLACED", label: "Placed", tone: "emerald" },
+] as const;
+export type StudentFollowUpStatus = (typeof STUDENT_FOLLOW_UP_STATUSES)[number]["value"];
+
+export const logStudentStatus = (
+  enrollmentId: string,
+  input: { status: StudentFollowUpStatus; channel?: string; note?: string; nextFollowUpAt?: string },
+) => request<{ id: string }>(`/staff/candidates/${enc(enrollmentId)}/status`, "POST", input);
+
+export interface StaffProfile {
+  staff: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    status: string | null;
+    createdAt: string;
+    canAssignLeads: boolean;
+    managerId: string | null;
+    department: string | null;
+    bio: string | null;
+    manager: { id: string; name: string; email: string; role: string } | null;
+    reports: { id: string; name: string; role: string }[];
+  };
+  kpis: {
+    assignedStudents: number;
+    feeTotalCents: number;
+    collectedCents: number;
+    pendingCents: number;
+    overdueStudents: number;
+    totalLeads: number;
+    openLeads: number;
+    convertedLeads: number;
+    followUpsTotal: number;
+    followUpsMonth: number;
+    followUpsWeek: number;
+    promisedToPay: number;
+    openTasks: number;
+    overdueTasks: number;
+    doneTasks: number;
+    lastActiveAt: string | null;
+  };
+  leadStatus: Record<string, number>;
+  studentStatus: Record<string, number>;
+  activity: { date: string; count: number }[];
+  students: Omit<Candidate, "payments" | "followUps">[];
+  leads: {
+    id: string;
+    name: string;
+    phone: string;
+    email: string | null;
+    interestedCourse: string;
+    status: string;
+    priority: string;
+    source: string;
+    followUpAt: string | null;
+    lastContactedAt: string | null;
+    createdAt: string;
+  }[];
+  tasks: StaffTask[];
+  followUps: {
+    id: string;
+    studentName: string;
+    outcome: string;
+    channel: string | null;
+    notes: string | null;
+    promisedDate: string | null;
+    nextFollowUpAt: string | null;
+    createdAt: string;
+  }[];
+}
+
+export const getStaffProfile = (staffId: string) => request<StaffProfile>(`/staff/team/${enc(staffId)}/profile`);
 
 export interface Bill {
   id: string;
@@ -228,3 +331,59 @@ export const setAssignPermission = (staffId: string, canAssignLeads: boolean) =>
 
 export const markRegistration = (id: string, input: { attendance?: "ATTENDED" | "NO_SHOW" | null; confirmed?: boolean }) =>
   request<unknown>(`/admin/events/registrations/${enc(id)}`, "PATCH", input);
+
+// ── Fees collected by staff ──
+export const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Card / POS", "Cheque", "Other"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export const recordStaffPayment = (
+  enrollmentId: string,
+  input: {
+    amountCents: number;
+    paymentMode: PaymentMode;
+    paidAt?: string;
+    transactionRef?: string;
+    notes?: string;
+    installmentItemId?: string;
+  },
+) =>
+  request<{ invoice: { invoiceNumber: string }; enrollment: { paidAmountCents: number; outstandingBalanceCents: number } }>(
+    `/staff/candidates/${enc(enrollmentId)}/payments`,
+    "POST",
+    input,
+  );
+
+// ── Existing students, for pickers ──
+export interface CandidateMatch {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  courses: string[];
+}
+export const searchCandidates = (q: string) =>
+  request<CandidateMatch[]>(`/staff/candidate-search?q=${encodeURIComponent(q)}`);
+
+export interface FeeSummary {
+  enrollmentId: string;
+  student: { id: string; name: string; email: string; phone: string | null };
+  courseTitle: string;
+  assignedStaffId: string | null;
+  agreedFeeCents: number;
+  paidCents: number;
+  pendingCents: number;
+  installments: { id: string; dueDate: string; amountCents: number; paidAmountCents: number; status: string }[];
+  payments: {
+    id: string;
+    amountCents: number;
+    paidAt: string;
+    type: string | null;
+    method: string | null;
+    invoiceNumber: string | null;
+    transactionRef: string | null;
+    notes: string | null;
+    recordedBy: string;
+  }[];
+}
+export const getFeeSummary = (enrollmentId: string) =>
+  request<FeeSummary>(`/staff/candidates/${enc(enrollmentId)}/fees`);

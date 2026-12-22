@@ -73,26 +73,6 @@ export const getTimeline = (enrollmentId: string) =>
 export const addCandidateNote = (enrollmentId: string, note: string) =>
   request<unknown>(`/staff/timeline/${enc(enrollmentId)}/notes`, "POST", { note });
 
-export const APPLICATION_STATUSES = ["INTERESTED", "APPLIED", "SHORTLISTED", "INTERVIEW", "SELECTED", "REJECTED"] as const;
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
-export interface JobApplication {
-  id: string;
-  jobTitle: string;
-  companyName: string;
-  candidateName: string;
-  candidatePhone: string;
-  status: ApplicationStatus;
-  notes: string | null;
-  updatedAt: string;
-}
-export const listApplications = (search?: string) =>
-  request<JobApplication[]>(`/staff/applications${search ? `?search=${enc(search)}` : ""}`);
-export const addApplication = (input: Record<string, unknown>) => request<JobApplication>("/staff/applications", "POST", input);
-export const updateApplication = (id: string, status: ApplicationStatus) =>
-  request<JobApplication>(`/staff/applications/${enc(id)}`, "PATCH", { status });
-export const listJobOptions = () =>
-  request<{ items: { id: string; title: string; companyName: string }[] }>("/admin/jobs?status=PUBLISHED&pageSize=48");
-
 export const listBillableCourses = () => request<{ id: string; title: string; priceCents: number }[]>("/staff/billable-courses");
 export const createProspectBill = (input: Record<string, unknown>) => request<Bill>("/staff/prospect-invoices", "POST", input);
 

@@ -2,24 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
-import {
-  fetchAttemptAllowances,
-  fetchAttemptRequests,
-  reviewAttemptRequest,
-} from "@/lib/data/interview-api";
+import { INTERVIEW_ATTEMPTS_API, type AttemptsApi } from "@/lib/data/attempts-api";
 import { ModalShell, TPL_INPUT } from "@/components/admin/question-templates/modal-shell";
 import { InterviewAllowanceCard } from "./interview-allowance-card";
 import { InterviewDefaultAttempts } from "./interview-default-attempts";
 
-type Requests = Awaited<ReturnType<typeof fetchAttemptRequests>>;
-type Allowances = Awaited<ReturnType<typeof fetchAttemptAllowances>>;
+type Requests = Awaited<ReturnType<AttemptsApi["fetchAttemptRequests"]>>;
+type Allowances = Awaited<ReturnType<AttemptsApi["fetchAttemptAllowances"]>>;
 
 const CARD =
   "overflow-hidden rounded-[20px] border border-white/70 bg-white/80 shadow-[0_8px_30px_rgb(20,50,100,0.06)] dark:border-slate-800/80 dark:bg-surface-secondary/90 dark:shadow-none";
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-/** Requests for more mock interview attempts, and every student's limit. */
-export function InterviewAttemptsAdmin() {
+/** Requests for more attempts (mock interview or AI resume), and every student's limit. */
+export function InterviewAttemptsAdmin({ api = INTERVIEW_ATTEMPTS_API }: { api?: AttemptsApi } = {}) {
   const [requests, setRequests] = useState<Requests | null>(null);
   const [students, setStudents] = useState<Allowances | null>(null);
   const [search, setSearch] = useState("");
@@ -30,21 +26,21 @@ export function InterviewAttemptsAdmin() {
 
   const loadRequests = useCallback(async () => {
     try {
-      setRequests(await fetchAttemptRequests());
+      setRequests(await api.fetchAttemptRequests());
     } catch (e) {
       setRequests([]);
       setError(msg(e));
     }
-  }, []);
+  }, [api]);
 
   const loadStudents = useCallback(async () => {
     try {
-      setStudents(await fetchAttemptAllowances(search));
+      setStudents(await api.fetchAttemptAllowances(search));
     } catch (e) {
       setStudents([]);
       setError(msg(e));
     }
-  }, [search]);
+  }, [search, api]);
 
   useEffect(() => {
     void loadRequests();
@@ -65,7 +61,7 @@ export function InterviewAttemptsAdmin() {
     setWorking(id);
     setError(null);
     try {
-      await reviewAttemptRequest(id, {
+      await api.reviewAttemptRequest(id, {
         status,
         reviewNote: note,
         ...(status === "APPROVED" ? { grantedAttempts: grants[id] ?? requested } : {}),
@@ -89,7 +85,7 @@ export function InterviewAttemptsAdmin() {
         </div>
       )}
 
-      <InterviewDefaultAttempts onSaved={() => void loadStudents()} />
+      <InterviewDefaultAttempts api={api} onSaved={() => void loadStudents()} />
 
       <section className="space-y-2">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">Pending requests {requests ? `(${pending.length})` : ""}</h3>
@@ -205,8 +201,8 @@ export function InterviewAttemptsAdmin() {
       )}
 
       {editing && (
-        <ModalShell title={editing.name} subtitle="Interview attempt limit" onClose={() => setEditing(null)} width="max-w-lg">
-          <InterviewAllowanceCard studentId={editing.id} onChanged={() => void loadStudents()} />
+        <ModalShell title={editing.name} subtitle={`${api.noun.charAt(0).toUpperCase()}${api.noun.slice(1)} attempt limit`} onClose={() => setEditing(null)} width="max-w-lg">
+          <InterviewAllowanceCard api={api} studentId={editing.id} onChanged={() => void loadStudents()} />
         </ModalShell>
       )}
     </div>

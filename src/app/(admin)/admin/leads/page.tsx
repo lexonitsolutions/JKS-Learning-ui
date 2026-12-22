@@ -27,7 +27,6 @@ import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { Reveal } from "@/lib/motion/reveal";
 import {
   fetchAdminLeads,
-  updateLeadStatus,
   addLeadNote,
   assignLeads,
   claimLeads,
@@ -37,6 +36,8 @@ import {
 import { getPerformance } from "@/lib/api/staff-work-api";
 import { fetchSessionUser } from "@/lib/auth/use-mock-auth";
 import { LeadAssignmentHistory } from "@/components/admin/lead-assignment-history";
+import { TableScroll } from "@/components/common/table-scroll";
+import { LeadStatusBadge, LeadStatusManagerButton, LeadStatusSelect } from "@/components/crm/lead-status";
 
 function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -55,7 +56,6 @@ export default function AdminLeadsPage() {
   const [selectedLead, setSelectedLead] = useState<BackendLead | null>(null);
   const [newNoteText, setNewNoteText] = useState("");
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
-  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
 
   const [me, setMe] = useState<{ id: string; role: string } | null>(null);
   const [assignees, setAssignees] = useState<{ id: string; name: string }[]>([]);
@@ -134,25 +134,6 @@ export default function AdminLeadsPage() {
       return next;
     });
 
-  const handleStatusChange = async (leadId: string, newStatus: BackendLead["status"]) => {
-    setStatusUpdatingId(leadId);
-    try {
-      const updated = await updateLeadStatus(leadId, newStatus);
-      if (updated) {
-        setLeads((prev) =>
-          prev.map((l) => (l.id === leadId ? { ...l, status: newStatus } : l))
-        );
-        if (selectedLead && selectedLead.id === leadId) {
-          setSelectedLead((prev) => (prev ? { ...prev, status: newStatus } : null));
-        }
-      }
-    } catch (e) {
-      setNotice({ ok: false, text: e instanceof Error ? e.message : "Could not update the status." });
-    } finally {
-      setStatusUpdatingId(null);
-    }
-  };
-
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead || !newNoteText.trim()) return;
@@ -178,6 +159,22 @@ export default function AdminLeadsPage() {
   };
 
   // Metrics
+  // Which metric card matches the current filters (cards and dropdowns stay in step).
+  const activeCard =
+    statusFilter === "NEW" && sourceFilter === "ALL"
+      ? "NEW"
+      : statusFilter === "CONVERTED" && sourceFilter === "ALL"
+        ? "CONVERTED"
+        : sourceFilter === "CHATBOT" && statusFilter === "ALL"
+          ? "CHATBOT"
+          : statusFilter === "ALL" && sourceFilter === "ALL"
+            ? "ALL"
+            : null;
+  const applyCard = (key: "ALL" | "NEW" | "CHATBOT" | "CONVERTED") => {
+    setStatusFilter(key === "NEW" || key === "CONVERTED" ? key : "ALL");
+    setSourceFilter(key === "CHATBOT" ? "CHATBOT" : "ALL");
+  };
+
   const metrics = useMemo(() => {
     const total = leads.length;
     const newCount = leads.filter((l) => l.status === "NEW").length;
@@ -230,51 +227,40 @@ export default function AdminLeadsPage() {
       />
 
       <div className="flex-1 space-y-6 p-4 pt-3 sm:p-6 lg:p-8 lg:pt-4">
-        {/* Metric Cards Banner */}
+        {/* Metric cards double as quick filters over the same lead list as the table. */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-surface-secondary/90 p-4 shadow-xs backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Inquiries</span>
-              <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
-              {loading ? "..." : metrics.total}
-            </div>
-            <span className="text-[11px] text-slate-400">All captured CRM leads</span>
-          </div>
-
-          <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 p-4 shadow-xs backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">New / Uncontacted</span>
-              <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-            </div>
-            <div className="mt-2 text-2xl font-black text-rose-700 dark:text-rose-400">
-              {loading ? "..." : metrics.newCount}
-            </div>
-            <span className="text-[11px] text-rose-600/80 dark:text-rose-400/80">Pending counselor call</span>
-          </div>
-
-          <div className="rounded-2xl border border-cyan-200/80 dark:border-cyan-900/50 bg-cyan-50/40 dark:bg-cyan-950/20 p-4 shadow-xs backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">AI Chatbot Leads</span>
-              <Bot className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-            </div>
-            <div className="mt-2 text-2xl font-black text-cyan-700 dark:text-cyan-400">
-              {loading ? "..." : metrics.chatbotCount}
-            </div>
-            <span className="text-[11px] text-cyan-600/80 dark:text-cyan-400/80">Captured via website bot</span>
-          </div>
-
-          <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 shadow-xs backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Enrolled Students</span>
-              <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="mt-2 text-2xl font-black text-emerald-700 dark:text-emerald-400">
-              {loading ? "..." : metrics.enrolledCount}
-            </div>
-            <span className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">Converted to paid batches</span>
-          </div>
+          {([
+            { key: "ALL", name: "Total Inquiries", hint: "All captured CRM leads", value: metrics.total, Icon: TrendingUp, tone: "text-[#1E5EFF]", ring: "border-[#1E5EFF]", bg: "bg-blue-50/60 dark:bg-blue-950/20" },
+            { key: "NEW", name: "New / Uncontacted", hint: "Pending counselor call", value: metrics.newCount, Icon: AlertCircle, tone: "text-rose-600 dark:text-rose-400", ring: "border-rose-400", bg: "bg-rose-50/60 dark:bg-rose-950/20" },
+            { key: "CHATBOT", name: "AI Chatbot Leads", hint: "Captured via website bot", value: metrics.chatbotCount, Icon: Bot, tone: "text-cyan-600 dark:text-cyan-400", ring: "border-cyan-400", bg: "bg-cyan-50/60 dark:bg-cyan-950/20" },
+            { key: "CONVERTED", name: "Enrolled Students", hint: "Leads converted to admission", value: metrics.enrolledCount, Icon: UserCheck, tone: "text-emerald-600 dark:text-emerald-400", ring: "border-emerald-400", bg: "bg-emerald-50/60 dark:bg-emerald-950/20" },
+          ] as const).map((card) => {
+            const active = activeCard === card.key;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => applyCard(card.key)}
+                className={`group rounded-2xl border p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5EFF]/40 ${
+                  active
+                    ? `${card.ring} ${card.bg} ring-1 ring-inset ${card.ring.replace("border-", "ring-")}`
+                    : "border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-surface-secondary"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs font-semibold ${active ? card.tone : "text-slate-500 dark:text-slate-400"}`}>{card.name}</span>
+                  <card.Icon className={`h-4 w-4 ${card.tone}`} />
+                </div>
+                <div className={`mt-2 text-2xl font-black ${active ? card.tone : "text-[#0B1F3A] dark:text-white"}`}>
+                  {loading ? "…" : card.value}
+                </div>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {active && card.key !== "ALL" ? "Filter on · click Total to clear" : card.hint}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Filter and Search Bar */}
@@ -340,6 +326,8 @@ export default function AdminLeadsPage() {
               ))}
             </select>
 
+            <LeadStatusManagerButton />
+
             <button
               onClick={loadLeads}
               disabled={loading}
@@ -349,6 +337,25 @@ export default function AdminLeadsPage() {
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <span aria-live="polite">
+            Showing <b className="text-[#0B1F3A] dark:text-white">{filteredLeads.length}</b> of {leads.length} leads
+          </span>
+          {statusFilter !== "ALL" || sourceFilter !== "ALL" || assigneeFilter !== "ALL" || searchTerm ? (
+            <button
+              type="button"
+              onClick={() => {
+                applyCard("ALL");
+                setAssigneeFilter("ALL");
+                setSearchTerm("");
+              }}
+              className="font-bold text-[#1E5EFF] hover:underline"
+            >
+              Clear filters
+            </button>
+          ) : null}
         </div>
 
         {notice && (
@@ -417,11 +424,11 @@ export default function AdminLeadsPage() {
         {/* Leads Table Container */}
         <Reveal>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-surface-secondary shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/75 dark:bg-surface-elevated/75 font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[10.5px]">
+            <TableScroll>
+              <table className="w-full min-w-[1080px] text-left text-xs">
+                <thead className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[10.5px]">
                   <tr>
-                    <th className="w-8 py-3.5 pl-4">
+                    <th className="sticky-l w-10 min-w-10 py-3.5 pl-4">
                       <input
                         type="checkbox"
                         aria-label="Select all leads shown"
@@ -431,16 +438,16 @@ export default function AdminLeadsPage() {
                         className="accent-[#2563EB]"
                       />
                     </th>
-                    <th className="py-3.5 pl-2 pr-2">Student &amp; Contact</th>
+                    <th className="sticky-l sticky-edge min-w-[220px] py-3.5 pl-2 pr-3" style={{ "--sticky-left": "40px" } as React.CSSProperties}>Student &amp; Contact</th>
                     <th className="px-3 py-3.5">Interested Course</th>
                     <th className="px-3 py-3.5">Source</th>
                     <th className="px-3 py-3.5">Status</th>
                     <th className="px-3 py-3.5">Assigned To</th>
                     <th className="px-3 py-3.5">Date &amp; Time</th>
-                    <th className="py-3.5 pl-3 pr-4 text-right">Quick Actions</th>
+                    <th className="sticky-r py-3.5 pl-3 pr-4 text-right">Quick Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300 font-medium">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800/80 text-slate-700 dark:text-slate-300 font-medium">
                   {loading ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400">
@@ -464,7 +471,7 @@ export default function AdminLeadsPage() {
                           className="hover:bg-slate-50/60 dark:hover:bg-surface-elevated/40 transition-colors cursor-pointer"
                           onClick={() => setSelectedLead(lead)}
                         >
-                          <td className="py-3.5 pl-4" onClick={(e) => e.stopPropagation()}>
+                          <td className="sticky-l w-10 min-w-10 py-3.5 pl-4" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               aria-label={`Select ${lead.name}`}
@@ -476,7 +483,7 @@ export default function AdminLeadsPage() {
                           </td>
 
                           {/* Student & Contact */}
-                          <td className="py-3.5 pl-2 pr-2">
+                          <td className="sticky-l sticky-edge min-w-[220px] py-3.5 pl-2 pr-3" style={{ "--sticky-left": "40px" } as React.CSSProperties}>
                             <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                               {lead.name}
                             </div>
@@ -524,33 +531,21 @@ export default function AdminLeadsPage() {
 
                           {/* Status */}
                           <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
-                            <select
-                              value={lead.status}
-                              disabled={statusUpdatingId === lead.id || !canEdit(lead)}
-                              title={canEdit(lead) ? undefined : "Assign this lead to yourself to update it"}
-                              aria-label={`Status of ${lead.name}`}
-                              onChange={(e) =>
-                                handleStatusChange(lead.id, e.target.value as BackendLead["status"])
-                              }
-                              className={`rounded-lg border px-2 py-1 text-[11px] font-bold outline-none cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                                lead.status === "NEW"
-                                  ? "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-300"
-                                  : lead.status === "ASSIGNED"
-                                  ? "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300"
-                                  : lead.status === "FOLLOW_UP" || lead.status === "DEMO_SCHEDULED"
-                                  ? "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/50 dark:border-blue-800 dark:text-blue-300"
-                                  : lead.status === "CONVERTED"
-                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300"
-                                  : "bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
-                              }`}
-                            >
-                              <option value="NEW">NEW</option>
-                              <option value="ASSIGNED">ASSIGNED</option>
-                              <option value="FOLLOW_UP">FOLLOW UP</option>
-                              <option value="DEMO_SCHEDULED">DEMO SCHEDULED</option>
-                              <option value="CONVERTED">CONVERTED</option>
-                              <option value="LOST">LOST</option>
-                            </select>
+                            {canEdit(lead) ? (
+                              <LeadStatusSelect
+                                leadId={lead.id}
+                                status={lead.status}
+                                statusOptionId={lead.statusOptionId}
+                                onChanged={(next) => {
+                                  setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, ...next } : l)));
+                                  setSelectedLead((prev) => (prev && prev.id === lead.id ? { ...prev, ...next } : prev));
+                                }}
+                              />
+                            ) : (
+                              <span title="Assign this lead to yourself to update it">
+                                <LeadStatusBadge status={lead.status} statusOptionId={lead.statusOptionId} />
+                              </span>
+                            )}
                           </td>
 
                           {/* Assigned staff */}
@@ -586,7 +581,7 @@ export default function AdminLeadsPage() {
                           </td>
 
                           {/* Quick Actions */}
-                          <td className="py-3.5 pl-3 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          <td className="sticky-r py-3.5 pl-3 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
                               {/* WhatsApp Button */}
                               <a
@@ -630,7 +625,7 @@ export default function AdminLeadsPage() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </div>
         </Reveal>
 

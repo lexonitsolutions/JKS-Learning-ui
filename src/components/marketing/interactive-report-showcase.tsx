@@ -118,7 +118,7 @@ export function InteractiveReportShowcase() {
       </div>
 
       {/* Main Glass Card */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900/60 p-6 sm:p-8 lg:p-10 backdrop-blur-xl shadow-2xl">
+      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900/60 p-4 sm:p-8 lg:p-10 backdrop-blur-xl shadow-2xl">
         {/* Subtle Ambient Radial Glow */}
         <div
           className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full opacity-20 blur-3xl transition-all duration-700"
@@ -137,9 +137,9 @@ export function InteractiveReportShowcase() {
             className="space-y-8"
           >
             {/* Top Score Summary Row */}
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-12 lg:items-center">
               {/* Score Ring & Overall Level */}
-              <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-slate-950/70 p-6 sm:p-8 text-center shadow-inner">
+              <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-slate-950/70 p-5 sm:p-8 text-center shadow-inner">
                 <AnimatedScoreRing
                   score={report.overallScore}
                   size={170}
@@ -162,7 +162,7 @@ export function InteractiveReportShowcase() {
                     </span>
                   )}
                 </div>
-                <p className="mt-3 text-xs text-slate-400 max-w-xs leading-relaxed">
+                <p className="mt-3 hidden text-xs text-slate-400 max-w-xs leading-relaxed sm:block">
                   {report.label} • Benchmarked against 22,000+ candidate evaluations
                 </p>
               </div>
@@ -231,7 +231,7 @@ export function InteractiveReportShowcase() {
             </div>
 
             {/* Diagnostic Signals Footer */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 pt-6 border-t border-white/10">
+            <div className="hidden gap-4 border-t border-white/10 pt-6 sm:grid md:grid-cols-2">
               <div className="flex items-start gap-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-5 shadow-xs">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
                   <CheckCircle className="h-4 w-4" />

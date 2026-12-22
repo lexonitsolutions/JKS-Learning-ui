@@ -39,6 +39,12 @@ import { correctIndicesOf, generatedToTaskQuestion, isQuizCompatible, quizItemTo
 import { QuestionListEditor } from "@/components/admin/question-templates/question-list-editor";
 import { TemplatePickerModal } from "@/components/admin/question-templates/template-picker-modal";
 import { adminSaveQuiz, type QuizDraftQuestion } from "@/lib/data/explore-quizzes-api";
+
+/** The saved course whose title was entered, so the quiz is limited to its students. */
+const quizCourseId = (courses: { id: string; title: string }[], title: string) => {
+  const c = courses.find((x) => x.title.trim().toLowerCase() === title.trim().toLowerCase());
+  return c && /^[a-f0-9]{24}$/i.test(c.id) ? c.id : null;
+};
 import { CODING_LANGUAGE_OPTIONS } from "@/lib/utils/coding-question";
 
 const CARD =
@@ -416,6 +422,7 @@ function QuizQuestionGenerator({ basePath }: { basePath: "admin" | "instructor" 
         title: title.trim(),
         description: `AI-generated ${difficulty.toLowerCase()} quiz on ${topic.trim()}.`,
         category: courseTitle.trim() || topic.trim() || "General",
+        courseId: quizCourseId(courses, courseTitle),
         status: "PUBLISHED",
         passPercent: Math.max(1, Math.min(100, passPercent)),
         timeLimitMinutes: timeLimitMinutes && timeLimitMinutes > 0 ? timeLimitMinutes : null,

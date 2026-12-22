@@ -23,7 +23,7 @@ import { useMockSession, logoutMockSession, performLogout } from "@/lib/auth/use
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { useMediaQuery } from "@/lib/motion/use-media-query";
 import { NavFlyout, type FlyoutKey } from "./nav-flyout";
-import { NavSleeper } from "./nav-sleeper";
+import { NavMockCharacter } from "./nav-mock-character";
 import { JksLogo } from "@/components/common/jks-logo";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { GlobalSearchTrigger, openGlobalSearch } from "@/components/common/global-search-modal";
@@ -177,7 +177,7 @@ export function SiteHeader() {
           <JksLogo size="md" className="py-1 shrink-0" imgClassName="h-5 min-[400px]:h-6 sm:h-8 xl:h-9 w-auto max-w-full" />
         </div>
 
-        <nav className="hidden items-center gap-2 lg:gap-4 xl:gap-6 lg:flex min-w-0">
+        <nav className="hidden items-center gap-2 lg:gap-4 xl:gap-5 2xl:gap-6 lg:flex min-w-0">
           {navLinks.map((link) => {
             const active = pathname.startsWith(link.href) && link.href !== "/";
 
@@ -189,7 +189,7 @@ export function SiteHeader() {
                 onFocus={() => (link.key ? openFlyout(link.key) : closeFlyout(0))}
                 aria-haspopup={canHover ? "true" : undefined}
                 aria-expanded={canHover ? flyout === link.key : undefined}
-                className={`group ${link.key === "ai" ? "group/mock" : ""} relative text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors flex items-center gap-1 ${
+                className={`group relative text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors flex items-center gap-1 ${
                   active
                     ? "text-primary-blue dark:text-blue-400"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
@@ -204,8 +204,8 @@ export function SiteHeader() {
                   />
                 )}
                 {link.key === "ai" && (
-                  // A tiny candidate napping along the top of this label; wakes while it is hovered or focused.
-                  <NavSleeper className="absolute bottom-[calc(100%-3px)] left-0 hidden w-[46px] lg:block xl:bottom-[calc(100%-4px)] xl:w-[50px]" />
+                  // A small 3D student lounging on this label; perks up and waves on hover or focus.
+                  <NavMockCharacter />
                 )}
                 {link.label}
                 <span
@@ -237,7 +237,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/sign-up"
-                className="hidden text-xs xl:text-sm font-semibold text-primary-blue bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 xl:px-3.5 py-1.5 rounded-lg transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 xl:block whitespace-nowrap"
+                className="hidden text-xs xl:text-sm font-semibold text-primary-blue bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 xl:px-3.5 py-1.5 rounded-lg transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 2xl:block whitespace-nowrap"
               >
                 Register
               </Link>

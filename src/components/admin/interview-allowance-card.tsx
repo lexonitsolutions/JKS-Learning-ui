@@ -2,13 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Save } from "lucide-react";
-import { fetchStudentAttempts, setStudentAttempts } from "@/lib/data/interview-api";
+import { INTERVIEW_ATTEMPTS_API, type AttemptsApi } from "@/lib/data/attempts-api";
 import { TPL_BTN, TPL_INPUT } from "@/components/admin/question-templates/modal-shell";
 
-type Overview = Awaited<ReturnType<typeof fetchStudentAttempts>>;
+type Overview = Awaited<ReturnType<AttemptsApi["fetchStudentAttempts"]>>;
 
 /** One student's attempt limit: current numbers, editing and change history. */
-export function InterviewAllowanceCard({ studentId, onChanged }: { studentId: string; onChanged?: () => void }) {
+export function InterviewAllowanceCard({
+  studentId,
+  onChanged,
+  api = INTERVIEW_ATTEMPTS_API,
+}: {
+  studentId: string;
+  onChanged?: () => void;
+  api?: AttemptsApi;
+}) {
   const [data, setData] = useState<Overview | null>(null);
   const [total, setTotal] = useState("");
   const [reason, setReason] = useState("");
@@ -18,14 +26,14 @@ export function InterviewAllowanceCard({ studentId, onChanged }: { studentId: st
 
   const load = useCallback(async () => {
     try {
-      const d = await fetchStudentAttempts(studentId);
+      const d = await api.fetchStudentAttempts(studentId);
       setData(d);
       setTotal(String(d.allowance.total));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the attempt limit.");
     }
-  }, [studentId]);
+  }, [studentId, api]);
 
   useEffect(() => {
     void load();
@@ -41,7 +49,7 @@ export function InterviewAllowanceCard({ studentId, onChanged }: { studentId: st
     setError(null);
     setSaved(false);
     try {
-      await setStudentAttempts(studentId, n, reason.trim() || undefined);
+      await api.setStudentAttempts(studentId, n, reason.trim() || undefined);
       setReason("");
       setSaved(true);
       await load();
@@ -65,7 +73,7 @@ export function InterviewAllowanceCard({ studentId, onChanged }: { studentId: st
 
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-surface-secondary">
-      <p className="text-sm font-bold text-slate-900 dark:text-white">Mock interview attempts</p>
+      <p className="text-sm font-bold capitalize text-slate-900 dark:text-white">{api.noun} attempts</p>
       <dl className="grid grid-cols-3 gap-2">
         {[
           ["Total allowed", data.allowance.total],

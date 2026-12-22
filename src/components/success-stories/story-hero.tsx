@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, Play, Quote } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowRight, Play, Quote } from "lucide-react";
 import type { PublicStory } from "@/lib/data/success-stories-api";
 import { Avatar } from "./story-parts";
 import { StoryMedia } from "./story-media";
@@ -62,10 +63,47 @@ function QuoteTile({ story }: { story: PublicStory | null }) {
       style={delay(0.2)}
     >
       <div aria-hidden="true" className="ss-float absolute -right-10 -top-10 h-52 w-52 rounded-full bg-[#1E5EFF]/30 blur-3xl" />
-      <Quote className="relative h-8 w-8 text-primary-blue" aria-hidden="true" />
-      <blockquote className="relative mt-4 text-xl font-medium leading-snug text-text-heading sm:text-2xl">
-        {story ? story.summary || story.testimonial : "Our learners' stories are on their way."}
-      </blockquote>
+      {story ? (
+        <>
+          <Quote className="relative h-8 w-8 text-primary-blue" aria-hidden="true" />
+          <blockquote className="relative mt-4 text-xl font-medium leading-snug text-text-heading sm:text-2xl">
+            {story.summary || story.testimonial}
+          </blockquote>
+        </>
+      ) : (
+        <div className="relative flex h-full flex-col justify-between gap-6">
+          {/* Stacked, gently floating profile shapes: a wall about to fill up. */}
+          <div aria-hidden="true" className="relative h-24">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="ss-float absolute flex w-[70%] items-center gap-3 rounded-2xl bg-white/80 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-white/10 dark:ring-white/10"
+                style={{ left: `${i * 12}%`, top: `${i * 14}px`, zIndex: 3 - i, opacity: 1 - i * 0.25, animationDelay: `${i * 0.6}s` }}
+              >
+                <span className="h-9 w-9 shrink-0 rounded-full bg-gradient-to-br from-[#1E5EFF] to-violet-500" />
+                <span className="flex-1 space-y-1.5">
+                  <span className="block h-2 w-3/4 rounded-full bg-slate-300/80 dark:bg-white/25" />
+                  <span className="block h-2 w-1/2 rounded-full bg-slate-200/80 dark:bg-white/15" />
+                </span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="text-xl font-semibold leading-snug text-text-heading sm:text-2xl">Your story could be the first one here.</p>
+            <p className="mt-2 text-sm text-text-body">
+              Learners share how they moved into SAP roles after training with us. Start your own path today.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/courses" className="inline-flex items-center gap-1.5 rounded-full bg-[#1E5EFF] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-600">
+                Explore SAP courses <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link href="/ai-mock-interview" className="inline-flex items-center rounded-full px-4 py-2 text-xs font-semibold text-text-heading ring-1 ring-border transition hover:bg-white/60 dark:ring-white/20 dark:hover:bg-white/10">
+                Try an AI mock interview
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
       {story && (
         <figcaption className="relative mt-6 flex items-center gap-3">
           <Avatar story={story} size={44} />

@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fetchPublicEvents, type EventItem, type EventMode } from "@/lib/data/events-api";
+import { AddToCalendar, EventTiming } from "@/components/events/event-timing";
+import { EmptyState } from "@/components/marketing/empty-state";
+import { TiltCard } from "@/components/interactions/tilt-card";
 
 export default function PublicEventsPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -92,7 +95,7 @@ export default function PublicEventsPage() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="mx-auto max-w-2xl text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed"
           >
-            Level up your software engineering skills with hands-on live webinars, system design workshops,
+            Level up your SAP skills with live ABAP and S/4HANA webinars, hands-on Fiori and RAP workshops,
             and career strategy sessions hosted by JKS Learning mentors.
           </motion.p>
         </div>
@@ -169,17 +172,23 @@ export default function PublicEventsPage() {
             <p className="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-400">Loading upcoming masterclasses...</p>
           </div>
         ) : filteredEvents.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 py-20 text-center shadow-xs dark:shadow-none">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-[#1E5EFF] dark:text-blue-400 border border-blue-500/20">
-              <Calendar className="h-7 w-7" />
-            </div>
-            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">No events scheduled at this moment</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-              {searchQuery || modeFilter !== "ALL"
-                ? "No masterclasses matched your current filter criteria. Try resetting filters."
-                : "New technical sessions are being scheduled. Check back soon or stay tuned via our newsletter."}
-            </p>
-          </div>
+          <EmptyState
+            icon={Calendar}
+            title={
+              searchQuery || modeFilter !== "ALL"
+                ? "No sessions match those filters"
+                : timeTab === "UPCOMING"
+                  ? "The next SAP masterclass is being planned"
+                  : "No past sessions yet"
+            }
+            body={
+              searchQuery || modeFilter !== "ALL"
+                ? "Try another word or reset the format filter to see every session."
+                : "Live ABAP, S/4HANA and Fiori sessions are announced here first. Meanwhile, explore the courses or practise an interview."
+            }
+            primary={searchQuery || modeFilter !== "ALL" ? undefined : { href: "/courses", label: "Explore SAP courses" }}
+            secondary={searchQuery || modeFilter !== "ALL" ? undefined : { href: "/ai-mock-interview", label: "Try an AI mock interview" }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredEvents.map((event) => {
@@ -197,9 +206,9 @@ export default function PublicEventsPage() {
               });
 
               return (
+                <TiltCard key={event.id} className="h-full" rounded="rounded-3xl">
                 <div
-                  key={event.id}
-                  className="group relative flex flex-col justify-between rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0F1C3F]/60 backdrop-blur-md overflow-hidden hover:border-blue-500/50 hover:shadow-xl dark:hover:shadow-[0_8px_30px_rgba(30,94,255,0.15)] transition-all duration-300 shadow-sm"
+                  className="group relative flex h-full flex-col justify-between rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0F1C3F]/60 backdrop-blur-md overflow-hidden hover:border-blue-500/50 hover:shadow-xl dark:hover:shadow-[0_8px_30px_rgba(30,94,255,0.15)] transition-all duration-300 shadow-sm"
                 >
                   {/* Event Poster / Banner Top */}
                   <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-blue-900 via-indigo-950 to-slate-950 flex items-center justify-center">
@@ -260,6 +269,11 @@ export default function PublicEventsPage() {
                         Only {event.availableSpots} Spots Left!
                       </div>
                     ) : null}
+
+                    {/* Countdown, or a pulsing badge while it is on. */}
+                    <div className="absolute bottom-3 left-3 z-10">
+                      <EventTiming start={event.startDate} end={event.endDate} />
+                    </div>
                   </div>
 
                   {/* Body Content */}
@@ -300,10 +314,11 @@ export default function PublicEventsPage() {
                         </div>
                       </div>
 
-                      {/* CTA Button */}
+                      {/* CTA Button, with add-to-calendar for upcoming events */}
+                      <div className="flex items-center gap-2">
                       <Link
                         href={`/events/${event.slug}`}
-                        className={`flex items-center justify-center gap-2 w-full rounded-xl py-2.5 text-xs font-bold transition-all shadow-xs ${
+                        className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all shadow-xs ${
                           event.isSoldOut || event.hasEnded || event.status === "COMPLETED"
                             ? "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700"
                             : "bg-[#1E5EFF] text-white hover:bg-blue-600 shadow-blue-500/20 hover:scale-[1.02]"
@@ -318,9 +333,20 @@ export default function PublicEventsPage() {
                         </span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
+                      {!(event.hasEnded || event.status === "COMPLETED") ? (
+                        <AddToCalendar
+                          title={event.title}
+                          start={event.startDate}
+                          end={event.endDate}
+                          details={`JKS Learning live session. Details and registration: ${typeof window !== "undefined" ? window.location.origin : ""}/events/${event.slug}`}
+                          location={event.mode === "ONLINE" ? "Online" : null}
+                        />
+                      ) : null}
+                      </div>
                     </div>
                   </div>
                 </div>
+                </TiltCard>
               );
             })}
           </div>
@@ -344,7 +370,7 @@ export default function PublicEventsPage() {
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Hands-on Code Labs</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Live building of production microservices, React state architectures, and automated pipelines.
+                Live building of ABAP reports, CDS views, OData services and RAP apps on a real S/4HANA system.
               </p>
             </div>
 
@@ -374,7 +400,7 @@ export default function PublicEventsPage() {
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">100% Free Registration</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Free community upskilling as part of JKS Learning's technical development initiative.
+                Free community upskilling as part of JKS Learning&apos;s technical development initiative.
               </p>
             </div>
           </div>

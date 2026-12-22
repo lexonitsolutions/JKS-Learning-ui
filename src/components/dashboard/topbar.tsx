@@ -43,19 +43,14 @@ const STUDENT_EXPLORE_SECTIONS = [
     icon: Trophy,
   },
   {
-    label: "Quizzes",
-    href: "/dashboard/quizzes",
-    icon: ClipboardCheck,
-  },
-  {
     label: "Bookmarks",
     href: "/dashboard/bookmarks",
     icon: Bookmark,
   },
   {
-    label: "Playground",
-    href: "/dashboard/playground",
-    icon: Code2,
+    label: "Certificates",
+    href: "/dashboard/certificates",
+    icon: Award,
   },
 ];
 
@@ -72,11 +67,6 @@ const ADMIN_EXPLORE_SECTIONS = [
     icon: ClipboardCheck,
   },
   {
-    label: "Quizzes",
-    href: "/admin/quizzes",
-    icon: ClipboardCheck,
-  },
-  {
     label: "Code Playground",
     href: "/admin/playground",
     icon: Code2,
@@ -85,12 +75,15 @@ const ADMIN_EXPLORE_SECTIONS = [
 
 export function DashboardTopbar({
   title = "Welcome back 👋",
+  mobileTitle,
   subtitle = "",
   userInitials,
   badgeNotification = true,
   children,
 }: {
   title?: string;
+  /** Shorter title for phones, where the long one gets cut off. */
+  mobileTitle?: string;
   subtitle?: string;
   userInitials?: string;
   badgeNotification?: boolean;
@@ -241,7 +234,14 @@ export function DashboardTopbar({
               <>
                 {title && (
                   <h1 className="text-sm sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
-                    {title}
+                    {mobileTitle ? (
+                      <>
+                        <span className="sm:hidden">{mobileTitle}</span>
+                        <span className="hidden sm:inline">{title}</span>
+                      </>
+                    ) : (
+                      title
+                    )}
                   </h1>
                 )}
                 {subtitle && (

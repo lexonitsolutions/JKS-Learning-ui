@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -37,12 +37,15 @@ import {
   Table2,
   Trophy,
   type LucideIcon,
+  ListChecks,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { useAccess, useWorkspaceView } from "@/lib/access/use-access";
 import { useMockSession, logoutMockSession, performLogout } from "@/lib/auth/use-mock-auth";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { JksLogo } from "@/components/common/jks-logo";
+import { HoldToReorder } from "@/components/dashboard/hold-to-reorder";
+import { applyOrder, useNavPrefs, type NavWorkspace } from "@/lib/nav/nav-prefs";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 
 
@@ -60,10 +63,10 @@ const STUDENT_MAIN_NAV: NavItem[] = [
   { href: "/dashboard/playground", label: "Code Playground", icon: Code2 },
   { href: "/dashboard/resume-builder", label: "Resume Maker", icon: FileText, badge: "New" },
   { href: "/dashboard/assessments", label: "Assessments", icon: ClipboardCheck },
+  { href: "/dashboard/quizzes", label: "Quizzes", icon: ListChecks },
   { href: "/dashboard/jobs", label: "Jobs", icon: BriefcaseBusiness, badge: "New" },
   { href: "/dashboard/tracker", label: "Student Tracker", icon: Table2 },
   { href: "/dashboard/blog", label: "Blog", icon: Newspaper },
-  { href: "/dashboard/certificates", label: "Certificates", icon: Award },
 ];
 
 
@@ -82,6 +85,7 @@ const ADMIN_MAIN_NAV: NavItem[] = [
   { href: "/admin/syllabus", label: "Syllabus", icon: FileText },
   { href: "/admin/events", label: "Events", icon: Calendar, badge: "New" },
   { href: "/admin/assessments", label: "Assessments", icon: ClipboardCheck },
+  { href: "/admin/quizzes", label: "Quizzes", icon: ListChecks },
   { href: "/admin/ai-studio", label: "AI Studio", icon: Sparkles, badge: "New" },
   { href: "/admin/ai-interviews", label: "AI Interviews", icon: BrainCircuit },
   { href: "/admin/ai-access", label: "AI Access", icon: ShieldCheck },
@@ -131,7 +135,6 @@ const STAFF_MAIN_NAV: NavItem[] = [
 const STAFF_SEC_NAV: NavItem[] = [
   { href: "/admin/events", label: "Events", icon: Calendar },
   { href: "/admin/jobs", label: "Jobs", icon: BriefcaseBusiness },
-  { href: "/staff/applications", label: "Job applications", icon: ClipboardCheck },
   { href: "/admin/courses", label: "Courses", icon: BookOpen },
   { href: "/admin/syllabus", label: "Syllabus", icon: FileText },
   { href: "/admin/success-stories", label: "Success Stories", icon: Trophy },
@@ -202,20 +205,33 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
   // Nothing is listed until it is known what this person may see, so a page
   // that is switched off never flashes into view.
   const visible = (items: NavItem[]) => (adminAccount ? items : ready ? items.filter((i) => allows(i.href)) : []);
-  const mainItems = visible(baseMain);
-  const secItems = [
-    ...visible(baseSec),
-    ...granted
-      .filter((g) => ![...baseMain, ...baseSec].some((i) => i.href === g.path))
-      .map((g) => ({
-        href: g.path,
-        label: g.label,
-        icon: [...ADMIN_MAIN_NAV, ...ADMIN_SEC_NAV].find((i) => i.href === g.path)?.icon ?? ShieldCheck,
-      })),
-  ];
+  const { prefs: navPrefs, save: saveNavPrefs } = useNavPrefs(workspace as NavWorkspace);
+  const mainItems = applyOrder(visible(baseMain), navPrefs.order);
+  const secItems = applyOrder(
+    [
+      ...visible(baseSec),
+      ...granted
+        .filter((g) => ![...baseMain, ...baseSec].some((i) => i.href === g.path))
+        .map((g) => ({
+          href: g.path,
+          label: g.label,
+          icon: [...ADMIN_MAIN_NAV, ...ADMIN_SEC_NAV].find((i) => i.href === g.path)?.icon ?? ShieldCheck,
+        })),
+    ],
+    navPrefs.order,
+  );
   const rootHref = isAdmin ? "/admin" : isStaff ? "/staff" : isHead ? "/head" : isInstructor ? "/instructor" : "/dashboard";
 
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // The person's own choice (pinned), the 5-second idle rail, and a temporary
+  // hover/focus "peek" that floats over the page without moving it.
+  const [pinnedCollapsed, setPinnedCollapsed] = useState(false);
+  const [autoRailed, setAutoRailed] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const isRail = pinnedCollapsed || autoRailed;
+  const isCollapsed = isRail && !peek;
+  const idleTimer = useRef<number | undefined>(undefined);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const pointerInside = useRef(false);
   const [customAvatar, setCustomAvatar] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hoveredHref, setHoveredHref] = useState<string | null>(null);
@@ -256,7 +272,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
     try {
       const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
       if (saved !== null) {
-        setIsCollapsed(saved === "true");
+        setPinnedCollapsed(saved === "true");
       }
     } catch {
       // Ignore localStorage errors
@@ -278,15 +294,58 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
   }, []);
 
   const toggleSidebar = () => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore localStorage errors
-      }
-      return next;
-    });
+    const next = !isCollapsed;
+    window.clearTimeout(hoverTimer.current);
+    setPeek(false);
+    setAutoRailed(false);
+    setPinnedCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore localStorage errors
+    }
+  };
+
+  // Collapse to the icon rail after 5 seconds without any use of the sidebar.
+  const armIdle = useCallback(() => {
+    window.clearTimeout(idleTimer.current);
+    if (!navPrefs.autoCollapse || pinnedCollapsed) return;
+    idleTimer.current = window.setTimeout(() => {
+      if (!pointerInside.current) setAutoRailed(true);
+    }, 5000);
+  }, [navPrefs.autoCollapse, pinnedCollapsed]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- turning auto-collapse off brings the full sidebar back
+    if (!navPrefs.autoCollapse) setAutoRailed(false);
+    armIdle();
+    return () => window.clearTimeout(idleTimer.current);
+  }, [armIdle, navPrefs.autoCollapse]);
+
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+
+  const onAsideEnter = () => {
+    pointerInside.current = true;
+    window.clearTimeout(idleTimer.current);
+    window.clearTimeout(hoverTimer.current);
+    if (isRail) hoverTimer.current = window.setTimeout(() => setPeek(true), 140);
+  };
+  const onAsideLeave = () => {
+    pointerInside.current = false;
+    window.clearTimeout(hoverTimer.current);
+    if (peek) hoverTimer.current = window.setTimeout(() => setPeek(false), 220);
+    armIdle();
+  };
+  const onAsideFocus = () => {
+    window.clearTimeout(idleTimer.current);
+    if (isRail) setPeek(true);
+  };
+  const onAsideBlur = (e: React.FocusEvent<HTMLElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    if (!pointerInside.current) {
+      setPeek(false);
+      armIdle();
+    }
   };
 
   const handleLogout = async () => {
@@ -324,14 +383,54 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
   const userRole = isAdmin ? "Administrator" : isStaff ? "Staff" : isHead ? "Head" : isInstructor ? "Tutor" : "Student";
 
 
-  const renderNavGroup = (items: NavItem[]) => {
-    return items.map((item) => {
+  // "/admin/staff" is active on /admin/staff and /admin/staff/..., never on
+  // /admin/staff-tasks: only whole path segments count.
+  const isOnPath = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  // Press and hold an item, then drag it up or down to reorder its group. The
+  // order is saved per workspace, to this browser and the account.
+  const [liveMain, setLiveMain] = useState<string[] | null>(null);
+  const [liveSec, setLiveSec] = useState<string[] | null>(null);
+  const liveRef = useRef<{ main: string[] | null; sec: string[] | null }>({ main: null, sec: null });
+  const commitOrder = () => {
+    const main = liveRef.current.main ?? mainItems.map((i) => i.href);
+    const sec = liveRef.current.sec ?? secItems.map((i) => i.href);
+    if (liveRef.current.main || liveRef.current.sec) saveNavPrefs({ order: [...main, ...sec], autoCollapse: navPrefs.autoCollapse });
+    liveRef.current = { main: null, sec: null };
+    setLiveMain(null);
+    setLiveSec(null);
+  };
+  const renderSortable = (items: NavItem[], group: "main" | "sec", className: string) => {
+    const live = group === "main" ? liveMain : liveSec;
+    const values = live ?? items.map((i) => i.href);
+    const byHref = new Map(items.map((i) => [i.href, i] as const));
+    const ordered = values.map((h) => byHref.get(h)).filter((i): i is NavItem => !!i);
+    return (
+      <Reorder.Group
+        as="div"
+        axis="y"
+        values={values}
+        onReorder={(next: string[]) => {
+          liveRef.current[group] = next;
+          (group === "main" ? setLiveMain : setLiveSec)(next);
+        }}
+        className={className}
+      >
+        {ordered.map((item) => (
+          <HoldToReorder key={item.href} value={item.href} onCommit={commitOrder} className={isCollapsed ? "flex justify-center" : ""}>
+            {renderNavItem(item)}
+          </HoldToReorder>
+        ))}
+      </Reorder.Group>
+    );
+  };
+
+  const renderNavItem = (item: NavItem) => {
+    {
       const isCoursesNav = ((isAdmin || isStaff) && item.href === "/admin/courses") || (isInstructor && item.href === "/instructor/courses");
-      const isCoursesActive = pathname.startsWith(item.href);
+      const isCoursesActive = isOnPath(item.href);
       const coursesBaseHref = isInstructor ? "/instructor/courses" : "/admin/courses";
-      const active =
-        item.href === pathname ||
-        (item.href !== rootHref && pathname.startsWith(item.href));
+      const active = item.href === pathname || (item.href !== rootHref && isOnPath(item.href));
       const isHovered = hoveredHref === item.href;
 
       if (isCoursesNav && !isCollapsed) {
@@ -361,7 +460,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
                 />
               )}
 
-              <Link
+              <Link draggable={false}
                 href={item.href}
                 className={`relative z-10 group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   isMainActive
@@ -377,14 +476,14 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
                         : "text-nav-item-icon group-hover:text-nav-item-hover-text"
                     }`}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className="nav-label-in truncate whitespace-nowrap">{item.label}</span>
                 </div>
               </Link>
             </div>
 
             {/* Sub-menu under Courses */}
             <div className="pl-6 pr-1 py-0.5 space-y-1 border-l-2 border-border-subtle ml-4">
-              <Link
+              <Link draggable={false}
                 href={coursesBaseHref}
                 className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-all duration-200 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   pathname === coursesBaseHref
@@ -396,7 +495,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
                 <span>All Courses</span>
               </Link>
 
-              <Link
+              <Link draggable={false}
                 href={`${coursesBaseHref}/new`}
                 className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-all duration-200 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   pathname === `${coursesBaseHref}/new`
@@ -437,7 +536,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
               />
               {!isCollapsed && (
                 <>
-                  <span className="truncate flex-1 font-medium text-text-muted">{item.label}</span>
+                  <span className="nav-label-in truncate whitespace-nowrap flex-1 font-medium text-text-muted">{item.label}</span>
                   <span className="rounded-md bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-400/15 dark:text-amber-200 dark:border-amber-400/30 px-1.5 py-0.5 text-[10px] font-bold leading-none">
                     Soon
                   </span>
@@ -488,7 +587,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
             />
           )}
 
-          <Link
+          <Link draggable={false}
             href={item.href}
             className={`relative z-10 flex items-center transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
               isCollapsed
@@ -513,7 +612,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
             />
             {!isCollapsed && (
               <>
-                <span className="truncate flex-1 font-medium">{item.label}</span>
+                <span className="nav-label-in truncate whitespace-nowrap flex-1 font-medium">{item.label}</span>
                 {item.badge && (
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
@@ -543,26 +642,35 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
           )}
         </div>
       );
-    });
+    }
   };
 
   return (
     <>
       {/* Desktop Layout Spacer to hold horizontal space in flex container */}
       <div
-        className={`hidden md:block shrink-0 transition-all duration-300 ease-in-out print:hidden ${
-          isCollapsed ? "w-[80px]" : "w-[260px]"
+        className={`hidden md:block shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none print:hidden ${
+          isRail ? "w-[80px]" : "w-[260px]"
         }`}
         aria-hidden="true"
       />
 
       {/* Desktop Fixed Sidebar (Permanently Docked to Viewport Left - Never Moves on Scroll) */}
       <aside
-        className={`hidden shrink-0 flex-col md:flex fixed top-0 left-0 bottom-0 h-screen z-40 transition-all duration-300 ease-in-out print:hidden ${
-          isCollapsed ? "w-[80px] p-2 md:p-2.5" : "w-[260px] p-3 md:p-3.5"
-        }`}
+        onMouseEnter={onAsideEnter}
+        onMouseLeave={onAsideLeave}
+        onFocus={onAsideFocus}
+        onBlur={onAsideBlur}
+        data-peek={isRail && !isCollapsed ? "true" : undefined}
+        className={`hidden shrink-0 flex-col md:flex fixed top-0 left-0 bottom-0 h-screen transition-[width,padding] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none print:hidden ${
+          isRail && !isCollapsed ? "z-[60]" : "z-40"
+        } ${isCollapsed ? "w-[80px] p-2 md:p-2.5" : "w-[260px] p-3 md:p-3.5"}`}
       >
-      <div className="relative flex h-full flex-col rounded-[22px] border border-[var(--nav-border)] bg-[var(--nav-surface)] shadow-[0_12px_36px_-6px_rgba(20,50,100,0.08),0_2px_10px_rgba(0,0,0,0.02)] dark:shadow-[0_12px_36px_-6px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all duration-300 overflow-hidden">
+      <div className={`relative flex h-full flex-col rounded-[22px] border border-[var(--nav-border)] bg-[var(--nav-surface)] backdrop-blur-2xl transition-shadow duration-300 overflow-hidden ${
+        isRail && !isCollapsed
+          ? "shadow-[0_24px_60px_-12px_rgba(11,31,58,0.28)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)]"
+          : "shadow-[0_12px_36px_-6px_rgba(20,50,100,0.08),0_2px_10px_rgba(0,0,0,0.02)] dark:shadow-[0_12px_36px_-6px_rgba(0,0,0,0.6)]"
+      }`}>
         {/* Header: Logo & Toggle */}
         <div
           className={`flex h-[68px] shrink-0 items-center border-b border-border-subtle transition-all duration-300 ${
@@ -570,7 +678,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
           }`}
         >
           {!isCollapsed ? (
-            <div className="flex items-center justify-between w-full gap-2">
+            <div className="nav-label-in flex items-center justify-between w-full gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {/* Minimize/Collapse icon placed on the LEFT */}
                 <button
@@ -626,9 +734,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
           }`}
         >
           {/* Main Section */}
-          <div className={isCollapsed ? "space-y-1.5 w-full flex flex-col items-center" : "space-y-1"}>
-            {renderNavGroup(mainItems)}
-          </div>
+          {renderSortable(mainItems, "main", isCollapsed ? "space-y-1.5 w-full flex flex-col items-center" : "space-y-1")}
 
           {/* Section Divider */}
           <div className={`my-2 flex items-center justify-center w-full ${isCollapsed ? "px-1" : "px-2"}`}>
@@ -636,9 +742,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
           </div>
 
           {/* Secondary Section */}
-          <div className={isCollapsed ? "space-y-1.5 w-full flex flex-col items-center" : "space-y-1"}>
-            {renderNavGroup(secItems)}
-          </div>
+          {renderSortable(secItems, "sec", isCollapsed ? "space-y-1.5 w-full flex flex-col items-center" : "space-y-1")}
         </nav>
 
         {/* Footer: User Profile & Quick Actions */}
@@ -648,7 +752,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
           }`}
         >
           {!isCollapsed ? (
-            <div className="rounded-2xl border border-slate-100/90 dark:border-slate-800 bg-gradient-to-b from-slate-50/80 to-white/90 dark:from-slate-900/80 dark:to-slate-900/40 p-3 shadow-xs">
+            <div className="nav-label-in rounded-2xl border border-slate-100/90 dark:border-slate-800 bg-gradient-to-b from-slate-50/80 to-white/90 dark:from-slate-900/80 dark:to-slate-900/40 p-3 shadow-xs">
               <div className="flex items-center gap-2.5">
                 {userAvatarUrl ? (
                   <img

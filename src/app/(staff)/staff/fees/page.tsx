@@ -11,6 +11,8 @@ import {
   type PaymentLinks,
   type StaffSummary,
 } from "@/lib/api/staff-api";
+import { TableScroll } from "@/components/common/table-scroll";
+import { FeeUpdateModal } from "@/components/staff/fee-update-modal";
 
 const CARD = "rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-surface-secondary sm:p-5";
 const INPUT =
@@ -175,6 +177,7 @@ export default function StaffDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<OverdueRow | null>(null);
+  const [paying, setPaying] = useState<OverdueRow | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -233,17 +236,17 @@ export default function StaffDashboardPage() {
 
         {error ? <p className="mt-4 text-xs font-semibold text-rose-600">{error}</p> : null}
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-xs">
+        <TableScroll className="mt-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+          <table className="w-full min-w-[960px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
-                <th className="py-2 pr-3">Student</th>
-                <th className="py-2 pr-3">Course / batch</th>
+              <tr className="text-[11px] uppercase tracking-wide text-slate-500">
+                <th className="sticky-l sticky-edge min-w-[200px] py-2.5 pl-3 pr-3">Student</th>
+                <th className="py-2.5 pl-3 pr-3">Course / batch</th>
                 <th className="py-2 pr-3 text-right">Overdue</th>
                 <th className="py-2 pr-3">Due date</th>
                 <th className="py-2 pr-3">Last call</th>
                 <th className="py-2 pr-3">Next follow-up</th>
-                <th className="py-2" />
+                <th className="sticky-r py-2.5 pl-3 pr-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -261,12 +264,12 @@ export default function StaffDashboardPage() {
                 </tr>
               ) : (
                 rows.map((r) => (
-                  <tr key={r.installmentItemId} className="border-b border-slate-100 align-top dark:border-slate-800/70">
-                    <td className="py-3 pr-3">
+                  <tr key={r.installmentItemId} className="align-top [&>td]:border-b [&>td]:border-slate-100 dark:[&>td]:border-slate-800/70">
+                    <td className="sticky-l sticky-edge min-w-[200px] py-3 pl-3 pr-3">
                       <p className="font-bold text-slate-900 dark:text-white">{r.studentName}</p>
                       <p className="text-slate-500">{r.studentPhone ?? r.studentEmail}</p>
                     </td>
-                    <td className="py-3 pr-3">
+                    <td className="py-3 pl-3 pr-3">
                       <p className="font-semibold text-slate-800 dark:text-slate-200">{r.courseTitle}</p>
                       <p className="text-slate-500">{r.batch ?? "—"}</p>
                     </td>
@@ -297,20 +300,33 @@ export default function StaffDashboardPage() {
                         {r.nextFollowUpAt ? day(r.nextFollowUpAt) : "Call today"}
                       </span>
                     </td>
-                    <td className="py-3 text-right">
-                      <button type="button" onClick={() => setActive(r)} className="rounded-lg bg-[#2563EB] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700">
-                        Log follow-up
-                      </button>
+                    <td className="sticky-r py-3 pl-3 pr-3 text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <button type="button" onClick={() => setPaying(r)} className="whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-600 hover:text-white dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          Update fees
+                        </button>
+                        <button type="button" onClick={() => setActive(r)} className="whitespace-nowrap rounded-lg bg-[#1E5EFF] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#164ad1]">
+                          Log follow-up
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </section>
 
       {active ? <FollowUpModal row={active} onClose={() => setActive(null)} onSaved={() => void load()} /> : null}
+      {paying ? (
+        <FeeUpdateModal
+          enrollmentId={paying.enrollmentId}
+          studentName={paying.studentName}
+          onClose={() => setPaying(null)}
+          onSaved={() => void load()}
+        />
+      ) : null}
     </div>
   );
 }

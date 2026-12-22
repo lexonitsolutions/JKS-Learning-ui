@@ -44,7 +44,7 @@ export default async function SuccessStoriesPage() {
             Your success story starts here
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-pretty text-base leading-relaxed text-white/80">
-            Structured courses, hands-on projects and AI mock interviews to help you build skills that employers notice.
+            Hands-on SAP ABAP and S/4HANA training, real project work and AI mock interviews to help you build skills SAP employers notice.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
