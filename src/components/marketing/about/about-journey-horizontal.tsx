@@ -20,7 +20,7 @@ const STAGES = [
     title: "DISCOVER",
     subtitle: "Find subjects, skills, and areas that interest you.",
     description:
-      "Explore curated roadmaps across Java Full Stack, Modern Frontend, SAP S/4HANA, and Cloud Microservices. Discover your strengths through initial skill assessments and structured course previews.",
+      "Explore SAP learning paths, from SAP ABAP to S/4HANA and functional modules. Find the right starting point through skill assessments and structured course previews.",
     icon: Compass,
     color: "from-blue-600 to-cyan-500",
     pill: "Step 01 • Exploration",
@@ -32,7 +32,7 @@ const STAGES = [
     title: "LEARN",
     subtitle: "Understand concepts through structured learning.",
     description:
-      "Deep-dive into comprehensive, step-by-step modules taught by industry veterans. Learn architectural paradigms, design patterns, and clean code practices with zero ambiguity.",
+      "Work through step-by-step modules taught by SAP practitioners: Data Dictionary, reports, modularisation, enhancements, ABAP on HANA and CDS views, in a clear order.",
     icon: BookOpen,
     color: "from-cyan-500 to-blue-600",
     pill: "Step 02 • Core Mastery",
@@ -44,7 +44,7 @@ const STAGES = [
     title: "PRACTICE",
     subtitle: "Apply what you learn through exercises and activities.",
     description:
-      "Reinforce your technical reasoning with weekly coding challenges, timed quizzes, algorithmic exercises, and debugging sandboxes designed to test edge cases.",
+      "Reinforce every topic with ABAP coding exercises, timed quizzes and debugging tasks modelled on the problems SAP developers meet on projects.",
     icon: Code2,
     color: "from-indigo-500 to-blue-600",
     pill: "Step 03 • Application",
@@ -56,11 +56,11 @@ const STAGES = [
     title: "BUILD",
     subtitle: "Create projects and solve practical problems.",
     description:
-      "Architect production-grade capstones from scratch. Build multi-tenant microservices, real-time message streams, authentication systems, and cloud pipelines.",
+      "Complete project milestones based on real implementation scenarios: custom reports, ALV, BAPIs, enhancements, CDS-based apps and OData services for Fiori.",
     icon: Hammer,
     color: "from-purple-500 to-indigo-600",
     pill: "Step 04 • Creation",
-    highlights: ["Full Stack Capstone Portfolio", "GitHub Code Reviews", "Docker & Cloud Deployments"],
+    highlights: ["SAP Project Portfolio", "Mentor Code Reviews", "S/4HANA Scenarios"],
   },
   {
     step: "05",
@@ -68,7 +68,7 @@ const STAGES = [
     title: "GROW",
     subtitle: "Develop confidence and prepare for future opportunities.",
     description:
-      "Test yourself against our AI Mock Interview simulator, craft an ATS-compliant resume with our builder, earn verified credentials, and transition seamlessly into high-impact tech roles.",
+      "Rehearse with AI mock interviews for SAP roles, build an ATS-friendly resume, earn a verifiable certificate and step into SAP developer and consultant roles.",
     icon: TrendingUp,
     color: "from-emerald-500 to-cyan-500",
     pill: "Step 05 • Transformation",

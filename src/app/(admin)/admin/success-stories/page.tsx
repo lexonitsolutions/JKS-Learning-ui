@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { StoryPreviewDialog } from "@/components/admin/story-preview-dialog";
+import { TrustStatsEditor } from "@/components/admin/trust-stats-editor";
 import {
   adminDeleteStory,
   adminListStories,
@@ -181,6 +182,7 @@ export default function AdminSuccessStoriesPage() {
     <>
       <DashboardTopbar title="Success Stories" subtitle="Create, publish and feature student stories for the public page." />
       <div className="flex-1 space-y-4 p-4 pt-3 sm:p-6 lg:p-8 lg:pt-4">
+        {!isStaff && <TrustStatsEditor />}
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
             {TABS.map((t) => (

@@ -181,6 +181,16 @@ export interface ResumeAnalysis {
 export const analyzeResume = (resumeData: unknown, targetJobDescription?: string) =>
   post<ResumeAnalysis>("/ai/resume/analyze", { resumeData, targetJobDescription: targetJobDescription || undefined });
 
+export type ResumeScores = Pick<ResumeAnalysis, "atsScore" | "formattingScore" | "impactScore" | "keywordScore" | "jobMatchScore">;
+
+/** New scores after applying suggestions. Does not use an AI attempt. */
+export const rescoreResume = (input: {
+  resumeData: unknown;
+  targetJobDescription?: string;
+  previous: ResumeScores;
+  appliedChanges: { original: string; enhanced: string }[];
+}) => post<ResumeScores>("/ai/resume/rescore", { ...input, targetJobDescription: input.targetJobDescription || undefined });
+
 export const enhanceResumeBullet = (input: {
   originalBullet: string;
   roleOrProjectContext?: string;

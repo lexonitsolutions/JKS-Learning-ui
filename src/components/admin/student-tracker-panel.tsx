@@ -5,6 +5,7 @@ import { Download, Loader2 } from "lucide-react";
 import { TrackerOverview } from "@/components/tracker/tracker-overview";
 import { TrackerWorkspace } from "@/components/tracker/tracker-workspace";
 import { TrackerAiCheck } from "@/components/admin/tracker-ai-check";
+import { TrackerProgressCard } from "@/components/tracker/tracker-progress-card";
 import { exportStudentTrackers, listTrackers, type TrackerSummary } from "@/lib/data/tracker-api";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -78,7 +79,10 @@ export function StudentTrackerPanel({ studentId, studentName }: { studentId: str
           <TrackerWorkspace key={selected} scope={{ kind: "admin", studentId }} enrollmentId={selected} onDirtyChange={setDirty} />
         </>
       ) : (
+        <>
+        <TrackerProgressCard scope={{ kind: "admin", studentId }} title={`${studentName}'s progress score`} />
         <TrackerOverview list={list} action="Open tracker" emptyText="This student has no course enrollments to track." onOpen={(t) => choose(t.enrollmentId)} />
+        </>
       )}
     </div>
   );

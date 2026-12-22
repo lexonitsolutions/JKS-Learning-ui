@@ -20,16 +20,16 @@ import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { AboutHeroVisual } from "./about-hero-visual";
 
 const INFINITE_CARDS_ROW1 = [
-  { icon: Code2, label: "Live Microservices Sandboxes", tag: "Spring Boot 3 + Kafka", color: "text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-500/12 dark:border-blue-400/25" },
+  { icon: Code2, label: "Hands-on ABAP Coding Practice", tag: "Reports, ALV & Modularisation", color: "text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-500/12 dark:border-blue-400/25" },
   { icon: BrainCircuit, label: "AI Mock Interview Diagnostics", tag: "25+ Response Metrics", color: "text-cyan-600 bg-cyan-50 border-cyan-200 dark:text-cyan-300 dark:bg-cyan-500/12 dark:border-cyan-400/25" },
-  { icon: Cpu, label: "Modern Frontend Engineering", tag: "React 19 + Next.js 15", color: "text-indigo-600 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/12 dark:border-indigo-400/25" },
+  { icon: Cpu, label: "ABAP on HANA & CDS Views", tag: "AMDP + Code Pushdown", color: "text-indigo-600 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/12 dark:border-indigo-400/25" },
   { icon: Award, label: "100% Verified Certifications", tag: "Enterprise Credential", color: "text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-500/12 dark:border-emerald-400/25" },
   { icon: ShieldCheck, label: "SAP S/4HANA Cloud Systems", tag: "ABAP Cloud & Fiori", color: "text-purple-600 bg-purple-50 border-purple-200 dark:text-purple-300 dark:bg-purple-500/12 dark:border-purple-400/25" },
 ];
 
 const INFINITE_CARDS_ROW2 = [
-  { icon: Terminal, label: "Production Capstone Reviews", tag: "Git Pull Request Workflows", color: "text-amber-600 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-500/12 dark:border-amber-400/25" },
-  { icon: Zap, label: "Algorithmic Problem Solving", tag: "Concurrency & Edge Cases", color: "text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-500/12 dark:border-blue-400/25" },
+  { icon: Terminal, label: "Real Implementation Scenarios", tag: "Project-Based Milestones", color: "text-amber-600 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-500/12 dark:border-amber-400/25" },
+  { icon: Zap, label: "OData, Fiori & RAP", tag: "SAP Gateway + BTP", color: "text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-500/12 dark:border-blue-400/25" },
   { icon: CheckCircle2, label: "ATS Resume Builder", tag: "1-Click PDF Export", color: "text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-500/12 dark:border-emerald-400/25" },
   { icon: Compass, label: "1-on-1 Faculty Mentorship", tag: "Weekly Live Cohorts", color: "text-indigo-600 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/12 dark:border-indigo-400/25" },
   { icon: Sparkles, label: "8,000+ Students Trained", tag: "Placement Referrals", color: "text-cyan-600 bg-cyan-50 border-cyan-200 dark:text-cyan-300 dark:bg-cyan-500/12 dark:border-cyan-400/25" },
@@ -73,7 +73,7 @@ export function AboutHeroSection() {
           </div>
 
           <p className="max-w-2xl text-[0.95rem] font-normal leading-relaxed text-text-body dark:text-slate-300 sm:text-lg lg:text-[1.05rem] xl:text-xl">
-            JKS Learning is built to help students develop practical knowledge, real-world skills, and the confidence to create their future.
+            JKS Learning trains freshers and working professionals for SAP careers, with hands-on SAP ABAP and S/4HANA skills built on real implementation work and the confidence to step into consultant roles.
           </p>
 
           {/* Quick Metrics Strip */}

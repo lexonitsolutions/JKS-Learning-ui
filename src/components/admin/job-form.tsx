@@ -42,6 +42,7 @@ interface FormState {
   applicationInstructions: string;
   applicationMode: ApplicationMode;
   applyUrl: string;
+  recruiterEmail: string;
   sourcePlatform: SourcePlatform;
   sourceUrl: string;
   featured: boolean;
@@ -68,6 +69,7 @@ const EMPTY: FormState = {
   applicationInstructions: "",
   applicationMode: "EXTERNAL",
   applyUrl: "",
+  recruiterEmail: "",
   sourcePlatform: "WEBSITE",
   sourceUrl: "",
   featured: false,
@@ -108,6 +110,7 @@ function fromJob(j: Job): FormState {
     applicationInstructions: j.applicationInstructions ?? "",
     applicationMode: j.applicationMode,
     applyUrl: j.applyUrl ?? "",
+    recruiterEmail: j.recruiterEmail ?? "",
     sourcePlatform: j.sourcePlatform,
     sourceUrl: j.sourceUrl ?? "",
     featured: j.featured,
@@ -137,6 +140,8 @@ function toInput(f: FormState): JobInput {
     applicationInstructions: f.applicationInstructions.trim() || undefined,
     applicationMode: f.applicationMode,
     applyUrl: f.applyUrl.trim() || undefined,
+    // Sent even when empty so clearing the field removes it.
+    recruiterEmail: f.recruiterEmail.trim(),
     sourcePlatform: f.sourcePlatform,
     sourceUrl: f.sourceUrl.trim() || undefined,
     featured: f.featured,
@@ -201,8 +206,10 @@ export function JobForm({ jobId }: { jobId?: string }) {
   // Field-level problems. Drafts need a title and company; publishing needs the rest.
   const problems = useMemo(() => {
     const p: Partial<Record<keyof FormState, string>> = {};
-    if (form.title.trim().length < 3) p.title = "Enter a job title (at least 3 characters).";
-    if (form.companyName.trim().length < 2) p.companyName = "Enter the company name.";
+    if (form.title.trim().length < 2) p.title = "Enter a job title.";
+    if (!form.companyName.trim()) p.companyName = "Enter the company name.";
+    if (form.recruiterEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.recruiterEmail.trim()))
+      p.recruiterEmail = "Enter a valid email address, e.g. hr@company.com.";
     if (form.applyUrl && !isHttps(form.applyUrl)) p.applyUrl = "Must be a valid https:// link to the employer's site.";
     if (form.sourceUrl && !isHttps(form.sourceUrl)) p.sourceUrl = "Must be a valid https:// link.";
     if (form.companyLogoUrl && !isHttps(form.companyLogoUrl)) p.companyLogoUrl = "Must be an https:// image URL.";
@@ -212,9 +219,9 @@ export function JobForm({ jobId }: { jobId?: string }) {
 
   const publishGaps = useMemo(() => {
     const g: string[] = [];
-    if (form.description.trim().length < 30) g.push("a description (30+ characters)");
-    if (form.applicationMode === "EXTERNAL" && !form.applyUrl.trim()) g.push("the official application URL");
-    if (form.applicationMode === "JKS_DIRECT" && !form.applicationInstructions.trim()) g.push("application instructions");
+    // Only one way to apply is needed; every other field is optional.
+    if (!form.applyUrl.trim() && !form.recruiterEmail.trim() && !form.applicationInstructions.trim())
+      g.push("one way to apply (application URL, recruiter email or instructions)");
     return g;
   }, [form]);
 
@@ -417,8 +424,10 @@ export function JobForm({ jobId }: { jobId?: string }) {
                   <option value="JKS_DIRECT">JKS Learning (follow instructions)</option>
                 </select>
               </Field>
-              <Field label="Official application URL" hint="https:// only" error={err("applyUrl")}><input className={inputCls} value={form.applyUrl} onChange={(e) => set("applyUrl", e.target.value)} placeholder="https://company.com/careers/role" maxLength={2000} /></Field>
-              <Field label="Application instructions" className="sm:col-span-2"><textarea className={inputCls} rows={3} value={form.applicationInstructions} onChange={(e) => set("applicationInstructions", e.target.value)} maxLength={2000} /></Field>
+              <Field label="Official application URL" hint="optional · https:// only" error={err("applyUrl")}><input className={inputCls} value={form.applyUrl} onChange={(e) => set("applyUrl", e.target.value)} placeholder="https://company.com/careers/role" maxLength={2000} /></Field>
+              <Field label="Recruiter email ID" hint="optional · candidates can email their CV here" error={err("recruiterEmail")}><input type="email" inputMode="email" autoComplete="off" className={inputCls} value={form.recruiterEmail} onChange={(e) => set("recruiterEmail", e.target.value)} placeholder="hr@company.com" maxLength={200} /></Field>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:col-span-2">To publish, give at least one way to apply: an application URL, a recruiter email or instructions. All other fields are optional.</p>
+              <Field label="Application instructions" hint="optional" className="sm:col-span-2"><textarea className={inputCls} rows={3} value={form.applicationInstructions} onChange={(e) => set("applicationInstructions", e.target.value)} maxLength={2000} /></Field>
               <Field label="Posted date"><input type="date" className={inputCls} value={form.postedAt} onChange={(e) => set("postedAt", e.target.value)} /></Field>
               <Field label="Application deadline" error={err("deadline")}><input type="date" className={inputCls} value={form.deadline} onChange={(e) => set("deadline", e.target.value)} /></Field>
             </Card>

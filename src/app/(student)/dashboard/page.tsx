@@ -16,16 +16,15 @@ import {
   Gift,
   Clock,
   ExternalLink,
-  Crown,
-  Volume2,
-  Star,
   BookOpen,
-  Bookmark,
+  Copy,
+  Check,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { TiltCard } from "@/components/interactions/tilt-card";
 import { Reveal } from "@/lib/motion/reveal";
+import { useMediaQuery } from "@/lib/motion/use-media-query";
 import {
   useAllCourses,
   useStudentOwnedCourses,
@@ -45,11 +44,20 @@ import { useWorkspaceView } from "@/lib/access/use-access";
 import { useUser } from "@clerk/nextjs";
 
 import { useHeroBanners } from "@/lib/data/hero-banners-store";
+import { TrackerProgressCard } from "@/components/tracker/tracker-progress-card";
+import { LatestCoursesRail } from "@/components/dashboard/latest-courses-rail";
+import { StudentOverview, StudentRecentActivity, useStudentAssessments } from "@/components/dashboard/student-overview";
+
+const ME_SCOPE = { kind: "me" } as const;
 
 export default function StudentDashboardPage() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  // Phones and tablets swipe between offers; desktop keeps the arrows.
+  const isTouchLayout = useMediaQuery("(max-width: 1023px)");
   const [enrolledToast, setEnrolledToast] = useState<string | null>(null);
+  const [checkoutCourse, setCheckoutCourse] = useState<CatalogCourse | null>(null);
 
   const session = useMockSession();
   const isStudentOnHold = session?.status === "ON_HOLD";
@@ -66,6 +74,10 @@ export default function StudentDashboardPage() {
   const allCourses = useAllCourses();
   const ownedCourses = useStudentOwnedCourses(email);
   const [liveEnrollments, setLiveEnrollments] = useState<EnrolledCourseItem[]>([]);
+  const [enrollmentsLoaded, setEnrollmentsLoaded] = useState(false);
+  const assessments = useStudentAssessments(email);
+  const displayName =
+    clerkUser?.fullName || clerkUser?.firstName || session?.name || email.split("@")[0] || "there";
   const { isBookmarked, toggleBookmark } = useStudentBookmarks(email);
 
   useEffect(() => {
@@ -87,6 +99,8 @@ export default function StudentDashboardPage() {
         if (isMounted) setLiveEnrollments(enriched);
       } catch (err) {
         console.error("Failed to load dashboard enrollments:", err);
+      } finally {
+        if (isMounted) setEnrollmentsLoaded(true);
       }
     }
     loadLiveEnrollments();
@@ -148,8 +162,8 @@ export default function StudentDashboardPage() {
     const nonEnrolled = catalogCourses.filter(
       (c) => !c.isBundle && !allEnrolledSlugs.includes(c.slug)
     );
-    // Return the latest 4 available non-enrolled courses
-    return nonEnrolled.slice(0, 4);
+    // The shelf scrolls, so it can offer more than one row's worth.
+    return nonEnrolled.slice(0, 12);
   }, [catalogCourses, allEnrolledSlugs]);
 
   const { activeBanners } = useHeroBanners();
@@ -199,8 +213,6 @@ export default function StudentDashboardPage() {
       : session?.initials ||
         (studentName !== "Learner" ? studentName.slice(0, 2).toUpperCase() : "ST");
 
-  const [checkoutCourse, setCheckoutCourse] = useState<CatalogCourse | null>(null);
-
   const handleQuickEnroll = (course: CatalogCourse) => {
     if (isStudentOnHold) {
       setEnrolledToast("Your account is currently on hold. Course enrollment is temporarily disabled.");
@@ -216,6 +228,9 @@ export default function StudentDashboardPage() {
         title={
           // Until Clerk has loaded the name is unknown; don't flash "Learner".
           isClerkLoaded || session?.name ? `Welcome back, ${studentName} 👋` : "Welcome back 👋"
+        }
+        mobileTitle={
+          isClerkLoaded || session?.name ? `Hi, ${studentName.split(" ")[0]} 👋` : "Hi 👋"
         }
         subtitle="Let's keep the momentum going."
         userInitials={studentInitials}
@@ -252,7 +267,9 @@ export default function StudentDashboardPage() {
           <div
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
-            className="relative overflow-hidden rounded-[24px] border border-white/80 bg-gradient-to-r from-white via-white to-blue-50/40 p-5 sm:p-7 shadow-[0_8px_30px_rgb(20,50,100,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-gradient-to-r dark:from-surface-secondary dark:via-surface-secondary dark:to-surface-elevated"
+            onTouchStart={() => setIsPaused(true)}
+            onTouchEnd={() => setIsPaused(false)}
+            className="relative overflow-hidden rounded-[24px] border border-white/80 bg-gradient-to-br from-white via-white to-blue-50/60 p-4 sm:p-7 shadow-[0_8px_30px_rgb(20,50,100,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-gradient-to-r dark:from-surface-secondary dark:via-surface-secondary dark:to-surface-elevated"
           >
             {/* Ambient Background Radial Glow */}
             <div
@@ -261,8 +278,10 @@ export default function StudentDashboardPage() {
             />
 
             <div className="relative grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12">
+              {/* Phones: a soft accent so the offer reads as an offer without the illustration */}
+              <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-40 w-40 rounded-full bg-gradient-to-br from-[#2563EB]/15 to-violet-400/10 blur-2xl lg:hidden" />
               {/* Left Column: Advertisement & Offer Slideshow with Slide Animations */}
-              <div className="lg:col-span-7 flex flex-col justify-between min-h-[260px] relative">
+              <div className="lg:col-span-7 flex flex-col justify-between lg:min-h-[260px] relative">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeOffer.id}
@@ -270,7 +289,20 @@ export default function StudentDashboardPage() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -20 }}
                     transition={{ duration: 0.45, ease: "easeOut" }}
-                    className="flex flex-col justify-between flex-1"
+                    drag={isTouchLayout && activeBanners.length > 1 ? "x" : false}
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.25}
+                    onDragEnd={(_, info) => {
+                      if (Math.abs(info.offset.x) < 50) return;
+                      setCurrentSlide((prev) =>
+                        info.offset.x < 0
+                          ? (prev + 1) % activeBanners.length
+                          : prev === 0
+                            ? activeBanners.length - 1
+                            : prev - 1
+                      );
+                    }}
+                    className="flex flex-col justify-between flex-1 touch-pan-y"
                   >
                     <div>
                       {/* Top Badges Row */}
@@ -284,23 +316,42 @@ export default function StudentDashboardPage() {
                       </div>
 
                       {/* Offer Headline */}
-                      <h2 className="mt-3 text-xl sm:text-2xl lg:text-[26px] font-black tracking-tight text-slate-900 leading-tight dark:text-white">
+                      <h2 className="mt-3 text-[19px] sm:text-2xl lg:text-[26px] font-black tracking-tight text-slate-900 leading-tight dark:text-white">
                         {activeOffer.title}
                       </h2>
 
                       {/* Offer Subtitle */}
-                      <p className="mt-2 text-xs sm:text-sm text-slate-600 font-medium leading-relaxed max-w-lg dark:text-slate-300">
+                      <p className="mt-1.5 line-clamp-2 text-xs sm:mt-2 sm:line-clamp-none sm:text-sm text-slate-600 font-medium leading-relaxed max-w-lg dark:text-slate-300">
                         {activeOffer.subtitle}
                       </p>
 
                       {/* Coupon Code Strip */}
-                      <div className="mt-3.5 flex items-center gap-2.5">
-                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#2563EB] bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-[#2563EB] dark:border-blue-500/40 dark:bg-blue-950/40 dark:text-blue-400">
+                      <div className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const code = activeOffer.discountCode;
+                            navigator.clipboard?.writeText(code).then(
+                              () => {
+                                setCopiedCode(code);
+                                setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 2000);
+                              },
+                              () => {}
+                            );
+                          }}
+                          aria-label={`Copy coupon code ${activeOffer.discountCode}`}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#2563EB] bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-[#2563EB] transition-colors hover:bg-blue-100/70 active:scale-[0.98] dark:border-blue-500/40 dark:bg-blue-950/40 dark:text-blue-400"
+                        >
                           <span>Use Coupon:</span>
                           <span className="font-black text-slate-900 tracking-wider select-all bg-white px-2 py-0.5 rounded shadow-xs dark:bg-surface-elevated dark:text-white">
                             {activeOffer.discountCode}
                           </span>
-                        </div>
+                          {copiedCode === activeOffer.discountCode ? (
+                            <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400"><Check className="h-3.5 w-3.5" /> Copied</span>
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 opacity-70" />
+                          )}
+                        </button>
                         <span className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-400">
                           <Clock className="h-3 w-3" /> {activeOffer.expiresIn}
                         </span>
@@ -308,17 +359,17 @@ export default function StudentDashboardPage() {
                     </div>
 
                     {/* CTA Actions and Slide Indicator Controls */}
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-4 pt-1">
-                      <div className="flex items-center gap-3">
+                    <div className="mt-4 flex flex-col gap-3.5 pt-1 sm:mt-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+                      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
                         <Link
                           href={activeOffer.ctaLink}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_4px_16px_rgba(37,99,235,0.3)] transition-all hover:bg-blue-700 hover:scale-[1.02]"
+                          className="inline-flex min-w-0 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_4px_16px_rgba(37,99,235,0.3)] transition-all hover:bg-blue-700 hover:scale-[1.02]"
                         >
                           <Gift className="h-4 w-4" /> {activeOffer.ctaText}
                         </Link>
                         <Link
                           href={activeOffer.secondaryCtaLink || "/dashboard/courses"}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-all hover:bg-slate-50 dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-200 dark:hover:bg-surface-hover"
+                          className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-all hover:bg-slate-50 dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-200 dark:hover:bg-surface-hover"
                         >
                           <span>{activeOffer.secondaryCtaText || "Explore All"}</span>
                           <ArrowRight className="h-3.5 w-3.5" />
@@ -326,7 +377,7 @@ export default function StudentDashboardPage() {
                       </div>
 
                       {/* Slideshow Navigation Controls */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center gap-2 sm:justify-start">
                         {/* Dot Indicators */}
                         <div className="flex items-center gap-1.5 mr-1">
                           {activeBanners.map((_, idx) => (
@@ -351,7 +402,7 @@ export default function StudentDashboardPage() {
                             setCurrentSlide((prev) => (prev === 0 ? activeBanners.length - 1 : prev - 1))
                           }
                           aria-label="Previous Offer"
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-300 dark:hover:bg-surface-hover dark:hover:text-white"
+                          className="hidden h-7 w-7 sm:flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-300 dark:hover:bg-surface-hover dark:hover:text-white"
                         >
                           <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -361,7 +412,7 @@ export default function StudentDashboardPage() {
                             setCurrentSlide((prev) => (prev + 1) % activeBanners.length)
                           }
                           aria-label="Next Offer"
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-300 dark:hover:bg-surface-hover dark:hover:text-white"
+                          className="hidden h-7 w-7 sm:flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer dark:border-slate-700/80 dark:bg-surface-elevated dark:text-slate-300 dark:hover:bg-surface-hover dark:hover:text-white"
                         >
                           <ChevronRight className="h-4 w-4" />
                         </button>
@@ -372,7 +423,7 @@ export default function StudentDashboardPage() {
               </div>
 
               {/* Right Column: 3D Student Developer Side Illustration */}
-              <div className="lg:col-span-5 relative flex items-center justify-center">
+              <div className="lg:col-span-5 relative hidden items-center justify-center lg:flex">
                 <div className="relative h-56 sm:h-64 w-full max-w-sm flex items-center justify-center">
                   {/* Floating 3D Character */}
                   <motion.div
@@ -426,6 +477,12 @@ export default function StudentDashboardPage() {
             </div>
           </div>
         </Reveal>
+
+        {/* Welcome, statistics, course progress, pending items and assessments (real data) */}
+        <StudentOverview name={displayName} enrollments={liveEnrollments} tasks={assessments} loaded={enrollmentsLoaded || !email} />
+
+        {/* Progress score from the student's Excel tracker, with the AI review */}
+        <TrackerProgressCard scope={ME_SCOPE} title="My progress score" />
 
         {/* Enrolled Courses Section (Shown at top of Latest Courses column) */}
         {enrolledList.length > 0 && (
@@ -509,167 +566,19 @@ export default function StudentDashboardPage() {
           </div>
         )}
 
-        {/* Latest Courses Section (Shows New Available Courses Matching Catalog Cards) */}
-        <div>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Latest Courses</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Explore newly added industry tracks and certifications</p>
-            </div>
-            <Link
-              href="/dashboard/courses"
-              className="flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline dark:text-blue-400"
-            >
-              <span>View all</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+        {/* Latest courses: one scrolling shelf instead of a stacked grid */}
+        <LatestCoursesRail
+          courses={latestNonEnrolledCourses}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={toggleBookmark}
+          onHold={isStudentOnHold}
+          onHoldClick={() => {
+            setEnrolledToast("Your account is currently on hold. Course enrollment is temporarily disabled.");
+            setTimeout(() => setEnrolledToast(null), 5000);
+          }}
+        />
 
-          <Reveal variant="stagger" className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {latestNonEnrolledCourses.map((course) => (
-              <TiltCard key={course.id} className="h-full">
-                <div className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-slate-200/80 bg-white shadow-[0_4px_20px_rgb(0,0,0,0.04)] transition-all duration-300 hover:shadow-xl hover:border-blue-200 dark:border-slate-800/80 dark:bg-surface-secondary dark:hover:border-blue-500/40">
-                  {/* Card Thumbnail / Header Banner */}
-                  <div
-                    className={`relative flex h-44 w-full flex-col items-center justify-center p-4 text-center overflow-hidden ${course.thumbnailBg}`}
-                  >
-                    {/* Uploaded Thumbnail Image (if provided) */}
-                    {course.thumbnail ? (
-                      <>
-                        <img
-                          src={course.thumbnail}
-                          alt={course.title}
-                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-                      </>
-                    ) : (
-                      <>
-                        {/* Background Pattern */}
-                        <div
-                          className="absolute inset-0 opacity-15"
-                          style={{
-                            backgroundImage:
-                              "radial-gradient(circle at 50% 50%, white 1px, transparent 1px)",
-                            backgroundSize: "14px 14px",
-                          }}
-                        />
-
-                        {/* Thumbnail Artwork / Text Graphic */}
-                        <div className="relative z-10 space-y-1">
-                          <div className="text-[14px] font-black tracking-widest text-slate-200 uppercase">
-                            {course.bannerTitle}
-                          </div>
-                          <div
-                            className={`text-2xl font-black tracking-wider uppercase bg-gradient-to-r ${
-                              course.gradientText || "from-blue-400 to-cyan-400"
-                            } bg-clip-text text-transparent drop-shadow-sm`}
-                          >
-                            {course.bannerSubtitle || course.title}
-                          </div>
-                          <div className="text-[9px] font-bold text-slate-400 tracking-wider">
-                            MASTER SKILLS • JKS LEARNING
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    {/* Bookmark Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        toggleBookmark(course);
-                      }}
-                      aria-label={isBookmarked(course.slug) ? "Remove bookmark" : "Bookmark course"}
-                      className={`absolute top-2.5 right-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all duration-200 shadow-md ${
-                        isBookmarked(course.slug)
-                          ? "bg-amber-500 text-white shadow-amber-500/30 scale-105"
-                          : "bg-slate-900/60 text-white/80 hover:bg-slate-900/90 hover:text-white hover:scale-105"
-                      }`}
-                    >
-                      <Bookmark
-                        className={`h-4 w-4 ${
-                          isBookmarked(course.slug) ? "fill-white" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {/* JKS Certified Badge */}
-                    <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 backdrop-blur-md text-[9px] font-medium text-slate-300">
-                      <span>JKS Certified</span>
-                    </div>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
-                    <div>
-                      {/* Title */}
-                      <h3 className="text-[14px] font-extrabold text-slate-900 leading-snug line-clamp-1 dark:text-white">
-                        {course.title}
-                      </h3>
-
-                      {/* Tag Badges Strip */}
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                        {course.isPremium ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-blue-50 px-2 py-0.5 font-black uppercase text-[#2563EB] border border-blue-200 dark:bg-blue-950/40 dark:border-blue-800/40 dark:text-blue-300">
-                            <Crown className="h-3 w-3 fill-[#2563EB] text-[#2563EB] dark:fill-blue-400 dark:text-blue-400" />
-                            PREMIUM
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-cyan-50 px-2 py-0.5 font-black uppercase text-cyan-700 border border-cyan-200 dark:bg-cyan-950/40 dark:border-cyan-800/40 dark:text-cyan-300">
-                            FREE
-                          </span>
-                        )}
-
-                        <span className="inline-flex items-center gap-1 text-slate-500 font-medium dark:text-slate-400">
-                          <Volume2 className="h-3 w-3 text-slate-400 dark:text-slate-400" />
-                          {course.language}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 text-slate-700 font-bold dark:text-slate-300">
-                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                          {course.rating}
-                        </span>
-                      </div>
-
-                      {/* Summary Tagline */}
-                      <p className="mt-2 text-xs text-slate-600 line-clamp-2 leading-relaxed font-normal dark:text-slate-400">
-                        {course.tagline}
-                      </p>
-                    </div>
-
-                    {/* Bottom CTA Button: Direct Link to Course Details & Enrollment */}
-                    <div className="pt-2">
-                      {isStudentOnHold ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEnrolledToast("Your account is currently on hold. Course enrollment is temporarily disabled.");
-                            setTimeout(() => setEnrolledToast(null), 5000);
-                          }}
-                          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200 py-2.5 px-4 text-xs font-bold transition-all cursor-pointer"
-                        >
-                          <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                          <span>Account On Hold</span>
-                        </button>
-                      ) : (
-                        <Link
-                          href={`/dashboard/courses/${course.slug}`}
-                          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white py-2.5 px-4 text-xs font-bold shadow-md shadow-blue-500/20 transition-all duration-200 hover:scale-[1.02] cursor-pointer"
-                        >
-                          <span>Enroll Now</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </TiltCard>
-            ))}
-          </Reveal>
-        </div>
+        <StudentRecentActivity enrollments={liveEnrollments} tasks={assessments} />
 
         {/* AI Mock Interview CTA Banner */}
         <Reveal variant="fade-up">

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
+import { syncCoursesWithBackend } from "@/lib/data/courses-store";
 import {
   adminDeleteQuiz,
   adminGetQuiz,
@@ -55,6 +56,7 @@ const blankQuiz = (): Omit<AdminQuizDetail, "id"> => ({
   title: "",
   description: "",
   category: "",
+  courseId: null,
   status: "DRAFT",
   passPercent: 60,
   timeLimitMinutes: null,
@@ -62,6 +64,8 @@ const blankQuiz = (): Omit<AdminQuizDetail, "id"> => ({
   shuffleOptions: true,
   questions: [blankQuestion()],
 });
+
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
 const CARD_ACTION =
   "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 font-bold disabled:opacity-50";
@@ -102,6 +106,7 @@ function AdminQuizzesContent() {
   const [previewTemplate, setPreviewTemplate] = useState<TemplateDetail | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
 
   const loadQuizzes = useCallback(async () => {
     try {
@@ -127,6 +132,13 @@ function AdminQuizzesContent() {
     void loadTemplatesList();
   }, [loadQuizzes, loadTemplatesList]);
 
+  // Courses a quiz can belong to (saved courses only: they have database ids).
+  useEffect(() => {
+    void syncCoursesWithBackend()
+      .then((all) => setCourses(all.filter((c) => OBJECT_ID.test(c.id)).map((c) => ({ id: c.id, title: c.title }))))
+      .catch(() => setCourses([]));
+  }, []);
+
   useEffect(() => {
     if (searchParams.get("tab") === "templates") {
       setActiveTab("templates");
@@ -140,7 +152,7 @@ function AdminQuizzesContent() {
     setBusy(id);
     try {
       const { id: _id, ...rest } = await adminGetQuiz(id);
-      setEditing({ id, quiz: { ...rest, description: rest.description ?? "", category: rest.category ?? "" } });
+      setEditing({ id, quiz: { ...rest, description: rest.description ?? "", category: rest.category ?? "", courseId: rest.courseId ?? null } });
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -206,6 +218,7 @@ function AdminQuizzesContent() {
           title: t.title,
           description: t.description ?? "",
           category: t.courseTitle || t.topic || "General",
+          courseId: t.courseId && OBJECT_ID.test(t.courseId) ? t.courseId : null,
           status: "DRAFT",
           passPercent: 60,
           timeLimitMinutes: 15,
@@ -236,6 +249,7 @@ function AdminQuizzesContent() {
         title: t.title,
         description: t.description || `Quiz generated from template ${t.title}`,
         category: t.courseTitle || t.topic || "General",
+        courseId: t.courseId && OBJECT_ID.test(t.courseId) ? t.courseId : null,
         status: "PUBLISHED",
         passPercent: 60,
         timeLimitMinutes: 15,
@@ -603,9 +617,30 @@ function AdminQuizzesContent() {
               <label className="sm:col-span-4 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Title
                 <input className={`${inputCls} mt-1 font-normal normal-case`} value={editing.quiz.title} onChange={(e) => patchQuiz({ title: e.target.value })} placeholder="e.g. JavaScript fundamentals" />
               </label>
-              <label className="sm:col-span-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Category
-                <input className={`${inputCls} mt-1 font-normal normal-case`} value={editing.quiz.category ?? ""} onChange={(e) => patchQuiz({ category: e.target.value })} placeholder="e.g. React" />
+              <label className="sm:col-span-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Course
+                <select
+                  className={`${inputCls} mt-1 font-normal normal-case`}
+                  value={editing.quiz.courseId ?? ""}
+                  onChange={(e) => {
+                    const course = courses.find((c) => c.id === e.target.value);
+                    patchQuiz(course ? { courseId: course.id, category: course.title } : { courseId: null });
+                  }}
+                >
+                  <option value="">No course: every enrolled student</option>
+                  {editing.quiz.courseId && !courses.some((c) => c.id === editing.quiz.courseId) ? (
+                    <option value={editing.quiz.courseId}>{editing.quiz.category || "Current course"}</option>
+                  ) : null}
+                  {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+                <span className="mt-1 block text-[10.5px] font-normal normal-case tracking-normal text-slate-500 dark:text-slate-400">
+                  Only students enrolled in this course can see and take the quiz.
+                </span>
               </label>
+              {!editing.quiz.courseId ? (
+                <label className="sm:col-span-6 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Category
+                  <input className={`${inputCls} mt-1 font-normal normal-case`} value={editing.quiz.category ?? ""} onChange={(e) => patchQuiz({ category: e.target.value })} placeholder="e.g. SAP basics" />
+                </label>
+              ) : null}
               <label className="sm:col-span-6 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Description
                 <textarea rows={2} className={`${inputCls} mt-1 font-normal normal-case`} value={editing.quiz.description ?? ""} onChange={(e) => patchQuiz({ description: e.target.value })} />
               </label>

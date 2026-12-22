@@ -7,11 +7,11 @@ import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { Reveal } from "@/lib/motion/reveal";
 
 const STEPS = [
-  { icon: BookOpen, title: "Structured Courses", body: "Course → Module → Topic → Video." },
-  { icon: Hammer, title: "Hands-on Projects", body: "Apply every module to a real build." },
-  { icon: BrainCircuit, title: "AI Interview Readiness", body: "Adaptive mock interviews, scored." },
-  { icon: ShieldCheck, title: "Verified Certificate", body: "Publicly verifiable on completion." },
-  { icon: TrendingUp, title: "Career Outcome", body: "Walk into interviews prepared." },
+  { icon: BookOpen, title: "ABAP foundations", body: "Modern ABAP, Open SQL on HANA and the data dictionary, lesson by lesson." },
+  { icon: Hammer, title: "Real project work", body: "CDS views, OData services and RAP apps built on implementation scenarios." },
+  { icon: BrainCircuit, title: "AI mock interviews", body: "Adaptive SAP interviews with a scored, five-axis report." },
+  { icon: ShieldCheck, title: "Verified certificate", body: "A certificate anyone can verify online with its ID." },
+  { icon: TrendingUp, title: "Consultant-ready", body: "Walk into SAP interviews with projects you can defend." },
 ];
 
 // Distinct scroll personality: a horizontal line scrubs its fill length
@@ -22,6 +22,8 @@ export function LearningJourney() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const fillRef = useRef<HTMLDivElement>(null);
   const verticalFillRef = useRef<HTMLDivElement>(null);
+  const cometRef = useRef<HTMLDivElement>(null);
+  const verticalCometRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -44,6 +46,29 @@ export function LearningJourney() {
         });
       }
 
+      // A glowing comet rides the tip of the line.
+      if (cometRef.current) {
+        gsap.fromTo(cometRef.current, { left: "0%" }, {
+          left: "100%",
+          ease: "none",
+          scrollTrigger: { trigger: sectionRef.current, start: "top 75%", end: "bottom 55%", scrub: 0.6 },
+        });
+      }
+      if (verticalCometRef.current) {
+        gsap.fromTo(verticalCometRef.current, { top: "0%" }, {
+          top: "100%",
+          ease: "none",
+          scrollTrigger: { trigger: sectionRef.current, start: "top 70%", end: "bottom 60%", scrub: 0.6 },
+        });
+      }
+
+      // Each step lights up as the path reaches it.
+      gsap.utils.toArray<HTMLElement>("[data-journey-step]").forEach((el) => {
+        gsap.to(el, {
+          scrollTrigger: { trigger: el, start: "top 72%", toggleClass: { targets: el, className: "jks-step-lit" } },
+        });
+      });
+
       // Mobile vertical connecting line animation
       if (verticalFillRef.current) {
         gsap.set(verticalFillRef.current, { scaleY: 0 });
@@ -64,7 +89,8 @@ export function LearningJourney() {
   }, [reducedMotion]);
 
   return (
-    <section ref={sectionRef} className="bg-white dark:bg-background py-16 sm:py-24 transition-colors duration-300">
+    <section ref={sectionRef} className="relative isolate overflow-hidden bg-white py-16 transition-colors duration-300 dark:bg-background sm:py-24">
+      <div aria-hidden className="jks-grain" />
       <div className="mx-auto max-w-[1280px] px-6 lg:px-16">
         <Reveal className="mb-12 sm:mb-16 max-w-xl text-center md:text-left mx-auto md:mx-0">
           <span className="text-label text-primary-blue font-bold tracking-wider uppercase text-xs">The Learning Journey</span>
@@ -84,6 +110,7 @@ export function LearningJourney() {
               className="h-full w-full origin-left bg-gradient-to-r from-blue-600 via-cyan-400 to-indigo-600 shadow-[0_0_10px_rgba(37,99,235,0.5)]"
               style={{ transform: "scaleX(0)" }}
             />
+            <div ref={cometRef} className="jks-comet absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: "0%" }} />
           </div>
 
           {/* Mobile vertical connecting track & animated fill (aligned on icon axis to never cross text) */}
@@ -100,21 +127,22 @@ export function LearningJourney() {
                 style={{ transform: "scaleY(0)" }}
               />
             </div>
+            <div ref={verticalCometRef} className="jks-comet absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: "0%" }} />
           </div>
 
           <div className="grid grid-cols-1 gap-8 sm:gap-10 md:grid-cols-5">
             {STEPS.map((step, i) => (
               <Reveal key={step.title} variant="fade-up" delay={reducedMotion ? 0 : i * 0.08}>
-                <div className="relative flex flex-row items-start text-left gap-4 md:flex-col md:items-start group">
-                  <div className="relative z-10 shrink-0 flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary-blue bg-white dark:bg-surface-secondary shadow-md shadow-primary-blue/15 transition-transform duration-300 group-hover:scale-110">
+                <div data-journey-step className="jks-step group relative flex flex-row items-start gap-4 text-left md:flex-col md:items-start">
+                  <div className="jks-step-node relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-primary-blue bg-white shadow-md shadow-primary-blue/15 transition-all duration-500 group-hover:scale-110 dark:bg-surface-secondary">
                     <step.icon className="h-5 w-5 text-primary-blue dark:text-blue-400" />
                     {/* Small index badge */}
                     <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary-fill text-[9px] font-extrabold text-white">
                       {i + 1}
                     </span>
                   </div>
-                  <div className="flex-1 min-w-0 pt-0.5 md:pt-0">
-                    <h3 className="text-h3 md:mt-4 text-text-heading font-bold text-base sm:text-lg">{step.title}</h3>
+                  <div className="jks-step-card min-w-0 flex-1 rounded-2xl border border-transparent p-0 pt-0.5 transition-all duration-500 md:mt-4 md:p-4 md:pt-4">
+                    <h3 className="text-h3 text-text-heading font-bold text-base sm:text-lg">{step.title}</h3>
                     <p className="mt-1 text-sm text-text-body dark:text-slate-400 max-w-xs">{step.body}</p>
                   </div>
                 </div>

@@ -334,7 +334,7 @@ export default function StudentQuizzesPage() {
           <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
             <ClipboardCheck className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-2 text-sm font-bold text-slate-700 dark:text-slate-200">No quizzes yet</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">New quizzes appear here as soon as they are published.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Quizzes for the courses you are enrolled in appear here once they are published.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">

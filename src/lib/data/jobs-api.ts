@@ -41,6 +41,7 @@ export interface Job {
   applicationInstructions: string | null;
   applicationMode: ApplicationMode;
   applyUrl: string | null;
+  recruiterEmail?: string | null;
   sourcePlatform: SourcePlatform;
   sourceUrl: string | null;
   status: JobStatus;
@@ -119,6 +120,7 @@ export interface JobInput {
   applicationInstructions?: string;
   applicationMode?: ApplicationMode;
   applyUrl?: string;
+  recruiterEmail?: string;
   sourcePlatform?: SourcePlatform;
   sourceUrl?: string;
   featured?: boolean;

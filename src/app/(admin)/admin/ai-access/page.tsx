@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { AccessStatusBadge } from "@/components/common/feature-access-gate";
 import { InterviewAttemptsAdmin } from "@/components/admin/interview-attempts-admin";
+import { RESUME_ATTEMPTS_API } from "@/lib/data/attempts-api";
 import {
   fetchFeatureAccessRequests,
   reviewFeatureAccessRequest,
@@ -30,7 +31,7 @@ export default function AdminAiAccessPage() {
   const [rows, setRows] = useState<FeatureAccessRequestRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [workingId, setWorkingId] = useState<string | null>(null);
-  const [section, setSection] = useState<"access" | "interviews">("access");
+  const [section, setSection] = useState<"access" | "interviews" | "resume">("access");
   /** Attempts typed per request; blank rows start from the admin's default. */
   const [attempts, setAttempts] = useState<Record<string, string>>({});
   const [defaultAttempts, setDefaultAttempts] = useState(0);
@@ -51,8 +52,9 @@ export default function AdminAiAccessPage() {
   };
 
   useEffect(() => {
-    // Notifications link here with ?tab=interviews.
-    if (new URLSearchParams(window.location.search).get("tab") === "interviews") setSection("interviews");
+    // Notifications link here with ?tab=interviews or ?tab=resume.
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "interviews" || tab === "resume") setSection(tab);
   }, []);
 
   const load = useCallback(async () => {
@@ -104,6 +106,7 @@ export default function AdminAiAccessPage() {
             [
               ["access", "Feature access"],
               ["interviews", "Interview attempts"],
+              ["resume", "Resume AI attempts"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -121,6 +124,8 @@ export default function AdminAiAccessPage() {
 
         {section === "interviews" ? (
           <InterviewAttemptsAdmin />
+        ) : section === "resume" ? (
+          <InterviewAttemptsAdmin key="resume" api={RESUME_ATTEMPTS_API} />
         ) : (
         <>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">

@@ -7,23 +7,15 @@ import {
   Sparkles,
   ArrowRight,
   ChevronRight,
-  ShieldCheck,
-  Zap,
-  Lock,
   Mic,
   Flag,
 } from "lucide-react";
 import { MagneticButton } from "@/components/interactions/magnetic-button";
+import { AiDemoStrip } from "@/components/marketing/ai-demo-strip";
 import { useReducedMotion } from "@/lib/motion/use-reduced-motion";
 import { useAuth } from "@clerk/nextjs";
 import { useMockSession } from "@/lib/auth/use-mock-auth";
 
-const TRUST_PILLS = [
-  { icon: ShieldCheck, title: "Enterprise", sub: "Calibrated" },
-  { icon: Zap, title: "Sub-120ms", sub: "Latency" },
-  { icon: Sparkles, title: "100%", sub: "Adaptive Logic" },
-  { icon: Lock, title: "Privacy", sub: "First" },
-];
 
 export function AiMockHero() {
   const reducedMotion = useReducedMotion();
@@ -65,7 +57,7 @@ export function AiMockHero() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-[#F8FAFF] via-[#FFFFFF] to-[#F1F5FD] dark:from-background dark:via-surface dark:to-background pt-12 pb-16 lg:pt-16 lg:pb-24 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#F8FAFF] via-[#FFFFFF] to-[#F1F5FD] dark:from-background dark:via-surface dark:to-background pt-8 pb-10 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-24 transition-colors duration-300">
       {/* Subtle Studio Ambient Background Light & Perspective Floor Grid */}
       <div
         className="pointer-events-none absolute inset-0 opacity-40 dark:opacity-20"
@@ -85,7 +77,7 @@ export function AiMockHero() {
 
       <div className="relative mx-auto max-w-[1360px] px-6 lg:px-12">
         {/* Main 2-Column Hero Grid */}
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 items-center gap-6 sm:gap-12 lg:grid-cols-12 lg:gap-8">
           {/* Left Column: Headline & Controls */}
           <div className="lg:col-span-5 flex flex-col items-start z-10">
             {/* Pill Badge */}
@@ -106,7 +98,7 @@ export function AiMockHero() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="mt-6 text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1]"
+              className="mt-5 text-[2.5rem] sm:mt-6 sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1]"
             >
               Practice interviews <br className="hidden sm:inline" />
               an{" "}
@@ -121,7 +113,7 @@ export function AiMockHero() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-6 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg"
+              className="mt-4 text-base sm:mt-6 sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg"
             >
               Adaptive questions, real-time voice analysis, 5-dimensional competency scoring, and a
               personalized improvement roadmap generated the instant you finish.
@@ -132,12 +124,12 @@ export function AiMockHero() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-8 flex flex-wrap items-center gap-4"
+              className="mt-6 grid w-full grid-cols-1 gap-3 sm:mt-8 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-4"
             >
-              <MagneticButton>
+              <MagneticButton className="w-full sm:w-auto">
                 <Link
                   href={mockInterviewHref}
-                  className="inline-flex items-center justify-center gap-2.5 rounded-xl bg-primary-fill px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-600 hover:shadow-blue-500/35 cursor-pointer"
+                  className="flex w-full sm:inline-flex sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-primary-fill px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-600 hover:shadow-blue-500/35 cursor-pointer"
                 >
                   <span>Start AI Mock Interview</span>
                   <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20">
@@ -155,30 +147,14 @@ export function AiMockHero() {
               </Link>
             </motion.div>
 
-            {/* Trust Pill Strip (4 items) */}
+            {/* Live preview of an interview: listen, score, improve. */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.4 }}
-              className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full max-w-xl"
+              className="mt-10 hidden w-full max-w-xl lg:block"
             >
-              {TRUST_PILLS.map((pill) => {
-                const Icon = pill.icon;
-                return (
-                  <div
-                    key={pill.title}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-surface-secondary/80 p-2.5 shadow-xs backdrop-blur-sm"
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/60 text-primary-blue dark:text-blue-400">
-                      <Icon className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="leading-tight">
-                      <div className="text-[11px] font-bold text-slate-800 dark:text-white">{pill.title}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{pill.sub}</div>
-                    </div>
-                  </div>
-                );
-              })}
+              <AiDemoStrip />
             </motion.div>
           </div>
 
@@ -232,7 +208,7 @@ export function AiMockHero() {
                 initial={{ opacity: 0, y: 24, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 flex h-[280px] w-full items-center justify-center sm:h-[380px] md:h-full"
+                className="relative z-10 flex h-[230px] w-full items-center justify-center sm:h-[340px] md:h-full"
               >
                 <motion.div
                   animate={reducedMotion ? undefined : { y: [0, -8, 0] }}
@@ -264,7 +240,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, x: 0 }}
               transition={{ duration: 0.7, delay: 0.3 }}
               style={reducedMotion ? undefined : { z: 60 }}
-              className="relative z-20 w-full max-w-sm md:absolute md:-top-2 md:left-4 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 hidden w-full max-w-sm md:absolute md:block md:-top-2 md:left-4 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Real-time Voice Analysis</div>
 
@@ -309,7 +285,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, x: 0 }}
               transition={{ duration: 0.7, delay: 0.4 }}
               style={reducedMotion ? undefined : { z: 50 }}
-              className="relative z-20 w-full max-w-sm md:absolute md:top-2 md:right-2 md:w-68 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 hidden w-full max-w-sm md:absolute md:block md:top-2 md:right-2 md:w-68 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Competency Score</div>
 
@@ -369,7 +345,7 @@ export function AiMockHero() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.5 }}
               style={reducedMotion ? undefined : { z: 70 }}
-              className="relative z-20 w-full max-w-sm md:absolute md:bottom-2 md:right-6 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
+              className="relative z-20 hidden w-full max-w-sm md:absolute md:block md:bottom-2 md:right-6 md:w-60 rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-surface-secondary/90 p-3.5 sm:p-4 shadow-xl shadow-blue-500/10 dark:shadow-black/40 backdrop-blur-xl"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-white">Improvement Roadmap</div>
 
@@ -409,6 +385,11 @@ export function AiMockHero() {
             </motion.div>
             </motion.div>
           </div>
+
+          {/* Phones and tablets: the live preview sits under the character. */}
+          <div className="w-full lg:hidden">
+            <AiDemoStrip />
+          </div>
         </div>
 
         {/* BOTTOM BRAND LOGOS STRIP */}
@@ -416,14 +397,14 @@ export function AiMockHero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.6 }}
-          className="mt-14 sm:mt-18 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-surface-secondary/90 px-6 py-5 shadow-sm backdrop-blur-md"
+          className="mt-8 sm:mt-18 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-surface-secondary/90 px-4 py-4 sm:px-6 sm:py-5 shadow-sm backdrop-blur-md"
         >
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 md:gap-6">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
               Trusted by learners from
             </span>
 
-            <div className="flex flex-wrap items-center justify-center md:justify-end gap-7 sm:gap-10 text-slate-700 dark:text-slate-300 font-bold opacity-80">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 gap-y-2 sm:gap-10 text-slate-700 dark:text-slate-300 font-bold opacity-80">
               <span className="text-base tracking-tight font-sans">Google</span>
               <span className="text-sm font-semibold tracking-normal flex items-center gap-1">
                 <span className="grid grid-cols-2 gap-0.5 w-3 h-3">

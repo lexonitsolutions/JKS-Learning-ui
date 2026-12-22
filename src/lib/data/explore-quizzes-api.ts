@@ -17,6 +17,9 @@ export interface AdminQuizSummary {
   title: string;
   description: string | null;
   category: string | null;
+  /** Course the quiz belongs to; only its enrolled students see the quiz. */
+  courseId?: string | null;
+  courseTitle?: string | null;
   status: "DRAFT" | "PUBLISHED";
   passPercent: number;
   timeLimitMinutes: number | null;
@@ -34,6 +37,8 @@ export interface AdminQuizDetail {
   title: string;
   description: string | null;
   category: string | null;
+  /** Course the quiz belongs to; only its enrolled students see the quiz. */
+  courseId?: string | null;
   status: "DRAFT" | "PUBLISHED";
   passPercent: number;
   timeLimitMinutes: number | null;

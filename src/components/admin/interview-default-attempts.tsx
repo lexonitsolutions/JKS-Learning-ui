@@ -2,26 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { fetchInterviewSettings, saveInterviewSettings } from "@/lib/data/interview-api";
+import { INTERVIEW_ATTEMPTS_API, type AttemptsApi } from "@/lib/data/attempts-api";
 import { TPL_BTN, TPL_INPUT } from "@/components/admin/question-templates/modal-shell";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 /** The attempt limit for every student who has not been given their own. */
-export function InterviewDefaultAttempts({ onSaved }: { onSaved: () => void }) {
+export function InterviewDefaultAttempts({ onSaved, api = INTERVIEW_ATTEMPTS_API }: { onSaved: () => void; api?: AttemptsApi }) {
   const [saved, setSaved] = useState<number | null>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchInterviewSettings()
+    api
+      .fetchSettings()
       .then((s) => {
         setSaved(s.defaultAttempts);
         setValue(String(s.defaultAttempts));
       })
       .catch((e) => setError(msg(e)));
-  }, []);
+  }, [api]);
 
   const n = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 1000;
@@ -30,7 +31,7 @@ export function InterviewDefaultAttempts({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const s = await saveInterviewSettings(n);
+      const s = await api.saveSettings(n);
       setSaved(s.defaultAttempts);
       onSaved();
     } catch (e) {
@@ -73,7 +74,7 @@ export function InterviewDefaultAttempts({ onSaved }: { onSaved: () => void }) {
       </form>
       {saved === 0 && (
         <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
-          The default is 0, so students cannot start an interview until you set a default or give them attempts.
+          The default is 0, so students cannot use {api.noun} attempts until you set a default or give them attempts.
         </p>
       )}
       {error && (
