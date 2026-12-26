@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Download,
@@ -30,6 +31,7 @@ import { getClientSessionEmail } from "@/lib/data/enrollments-api";
 import { SignInRequiredModal } from "@/components/common/sign-in-required-modal";
 import { useStudentOwnedCourses } from "@/lib/data/courses-store";
 import { useCourseReviews } from "@/lib/data/reviews-store";
+import { TRIAL_LESSONS, trialPath } from "@/lib/data/course-trial";
 import type { Course } from "@/lib/data/courses";
 
 interface CourseDetailViewProps {
@@ -40,7 +42,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [lockedTopicPrompt, setLockedTopicPrompt] = useState<string | null>(null);
-  const [isSignInGateOpen, setIsSignInGateOpen] = useState(false);
+  const [signInFor, setSignInFor] = useState<"enroll" | "trial" | null>(null);
 
   const { reviews: reviewsList, stats: reviewStats } = useCourseReviews(course.slug);
   const liveRating = reviewStats.totalRatings > 0 ? reviewStats.averageRating : (course.rating || 5.0);
@@ -59,11 +61,14 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
   const isSignedIn = Boolean(clerkUser || session?.email || getClientSessionEmail());
   const openCheckout = () => {
     if (!isSignedIn) {
-      setIsSignInGateOpen(true);
+      setSignInFor("enroll");
       return;
     }
     setIsCheckoutOpen(true);
   };
+
+  const router = useRouter();
+  const startTrial = () => (isSignedIn ? router.push(trialPath(course.slug)) : setSignInFor("trial"));
 
   const ownedCourses = useStudentOwnedCourses(email);
   const isEnrolled = useMemo(
@@ -142,12 +147,12 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
               onClick={() => setIsDemoModalOpen(true)}
               className="group relative flex cursor-pointer items-center justify-between gap-4 overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-white to-blue-50/50 p-5 shadow-md transition-all hover:border-blue-400 hover:shadow-lg dark:border-blue-800/60 dark:from-blue-950/40 dark:via-surface-secondary dark:to-blue-950/20"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex min-w-0 items-center gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-white shadow-md shadow-blue-500/30 transition-transform group-hover:scale-110">
                   <PlayCircle className="h-7 w-7" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       Watch the free demo lesson
                     </span>
@@ -161,7 +166,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                 </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-1 rounded-xl bg-white dark:bg-surface-elevated px-3 py-1.5 text-xs font-bold text-[#2563EB] dark:text-blue-400 shadow-xs border border-blue-100 dark:border-blue-800/40 group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
+              <div className="hidden sm:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white dark:bg-surface-elevated px-4 py-2 text-xs font-bold text-[#2563EB] dark:text-blue-400 shadow-xs border border-blue-100 dark:border-blue-800/40 group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
                 <span>Play Demo</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </div>
@@ -221,7 +226,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                             <button
                               type="button"
                               onClick={() => setIsDemoModalOpen(true)}
-                              className="inline-flex items-center gap-1 rounded-md bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 text-[11px] font-bold text-primary-blue hover:bg-blue-100 cursor-pointer"
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 text-[11px] font-bold text-primary-blue hover:bg-blue-100 cursor-pointer"
                             >
                               <span>Free Demo</span>
                             </button>
@@ -236,7 +241,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                             <button
                               type="button"
                               onClick={() => setLockedTopicPrompt(topic)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-[#2563EB] cursor-pointer"
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-slate-400 hover:text-[#2563EB] cursor-pointer"
                             >
                               <Lock className="h-3 w-3" />
                               <span>Enrolled Only</span>
@@ -425,13 +430,15 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
               </MagneticButton>
             )}
 
-            <button
-              type="button"
-              onClick={() => setIsDemoModalOpen(true)}
-              className={cn(buttonVariants({ variant: "secondary", size: "md" }), "mt-3 w-full cursor-pointer")}
-            >
-              <PlayCircle className="h-4 w-4 text-[#2563EB]" /> Watch Free Demo
-            </button>
+            {!isEnrolled && (
+              <button
+                type="button"
+                onClick={startTrial}
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }), "mt-3 w-full cursor-pointer")}
+              >
+                <PlayCircle className="h-4 w-4 text-[#2563EB]" /> Try {TRIAL_LESSONS} lessons free
+              </button>
+            )}
 
             <ul className="mt-6 space-y-2.5 border-t border-border dark:border-slate-800 pt-6 text-sm text-text-body">
               <li className="flex items-center gap-2">
@@ -566,10 +573,10 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
       )}
 
       <SignInRequiredModal
-        isOpen={isSignInGateOpen}
-        onClose={() => setIsSignInGateOpen(false)}
-        returnTo={`/courses/${course.slug}`}
-        reason="enroll in this course"
+        isOpen={signInFor !== null}
+        onClose={() => setSignInFor(null)}
+        returnTo={signInFor === "trial" ? trialPath(course.slug) : `/courses/${course.slug}`}
+        reason={signInFor === "trial" ? `watch the first ${TRIAL_LESSONS} lessons free` : "enroll in this course"}
       />
 
       {/* SECURE COURSE CHECKOUT MODAL */}

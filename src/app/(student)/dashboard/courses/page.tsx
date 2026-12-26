@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { trialPath } from "@/lib/data/course-trial";
 import {
   Crown,
   Volume2,
@@ -21,6 +22,7 @@ import {
   Bookmark,
   Clock,
   AlertCircle,
+  PlayCircle,
 } from "lucide-react";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { Reveal } from "@/lib/motion/reveal";
@@ -486,6 +488,7 @@ export default function StudentAllCoursesPage() {
                           <span className="truncate">Account On Hold</span>
                         </button>
                       ) : (
+                        <div className="flex flex-col gap-1.5 sm:gap-2">
                         <Link
                           href={`/dashboard/courses/${course.slug}`}
                           className="w-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg sm:rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white py-2 sm:py-2.5 px-2 sm:px-4 text-[11px] sm:text-xs font-bold shadow-md shadow-blue-500/20 transition-all duration-200 hover:scale-[1.02] cursor-pointer"
@@ -493,6 +496,14 @@ export default function StudentAllCoursesPage() {
                           <span className="truncate">Enroll Now</span>
                           <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                         </Link>
+                        <Link
+                          href={trialPath(course.slug)}
+                          className="w-full flex min-h-9 items-center justify-center gap-1 sm:gap-1.5 rounded-lg sm:rounded-xl border border-emerald-300 bg-emerald-50 px-2 sm:px-4 text-[11px] sm:text-xs font-bold text-emerald-800 transition-all duration-200 hover:bg-emerald-100 active:scale-[0.98] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">Try free</span>
+                        </Link>
+                        </div>
                       )}
                     </div>
                   </div>

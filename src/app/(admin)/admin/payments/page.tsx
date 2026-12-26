@@ -503,11 +503,11 @@ export default function AdminPaymentsPage() {
         </Reveal>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={() => setActiveTab("students")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "students"
                 ? "bg-[#1E5EFF] text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -524,7 +524,7 @@ export default function AdminPaymentsPage() {
           <button
             type="button"
             onClick={() => setActiveTab("referrals")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "referrals"
                 ? "bg-[#1E5EFF] text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -541,7 +541,7 @@ export default function AdminPaymentsPage() {
           <button
             type="button"
             onClick={() => setActiveTab("coupons")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "coupons"
                 ? "bg-[#1E5EFF] text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -553,7 +553,7 @@ export default function AdminPaymentsPage() {
           <button
             type="button"
             onClick={() => setActiveTab("invoices")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "invoices"
                 ? "bg-[#1E5EFF] text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"

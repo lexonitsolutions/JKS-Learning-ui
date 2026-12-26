@@ -98,7 +98,8 @@ import {
   type VideoItem,
   type Section,
 } from "@/lib/data/courses-store";
-import { approveCourseCompletion } from "@/lib/data/certificates-api";
+import { approveCourseCompletion, type CertificateEdits } from "@/lib/data/certificates-api";
+import { CertificateEditorModal } from "@/components/admin/certificate-editor-modal";
 import { InvoiceModal } from "@/components/common/invoice-modal";
 import { InAppVideoPlayer } from "@/components/ui/in-app-video-player";
 import { createInvoice, type Invoice } from "@/lib/data/invoices-store";
@@ -662,33 +663,24 @@ function AdminStudentDetailsContent() {
     showToast(`Inspecting course progress & assignments for ${student?.name}`);
   };
 
-  const handleApproveInspectedCertificate = async () => {
-    if (!inspectingCourse) return;
-    setIsApprovingCert(true);
-    try {
-      const res = await approveCourseCompletion(inspectingCourse.enrollmentId);
-      if (res.success) {
-        showToast(`Course certificate approved and issued! Official email sent to ${student?.name}.`);
-        setInspectingCourse((prev) => (prev ? { ...prev, completionApproved: true } : prev));
-        setStudent((prev) => {
-          if (!prev) return prev;
-          return {
+  const handleApproveInspectedCertificate = async (edits: CertificateEdits) => {
+    if (!inspectingCourse) return null;
+    const res = await approveCourseCompletion(inspectingCourse.enrollmentId, edits);
+    if (!res.success) return res.error || "Failed to approve completion";
+    setIsApprovingCert(false);
+    showToast(`Certificate issued to ${edits.studentName}. The student has been emailed.`);
+    setInspectingCourse((prev) => (prev ? { ...prev, completionApproved: true } : prev));
+    setStudent((prev) =>
+      prev
+        ? {
             ...prev,
             enrollments: prev.enrollments.map((en) =>
-              en.enrollmentId === inspectingCourse.enrollmentId
-                ? { ...en, completionApproved: true }
-                : en
+              en.enrollmentId === inspectingCourse.enrollmentId ? { ...en, completionApproved: true } : en,
             ),
-          };
-        });
-      } else {
-        showToast(res.error || "Failed to approve completion");
-      }
-    } catch (err: any) {
-      showToast(err.message || "Failed to approve completion");
-    } finally {
-      setIsApprovingCert(false);
-    }
+          }
+        : prev,
+    );
+    return null;
   };
 
   // Auto-open inspected course from admin notification email link
@@ -813,17 +805,21 @@ function AdminStudentDetailsContent() {
             ) : (
               <button
                 type="button"
-                onClick={handleApproveInspectedCertificate}
-                disabled={isApprovingCert}
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
+                onClick={() => setIsApprovingCert(true)}
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors cursor-pointer"
               >
-                {isApprovingCert ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Award className="h-3.5 w-3.5" />
-                )}
-                <span>Approve Certificate</span>
+                <Award className="h-3.5 w-3.5" />
+                <span>Review &amp; Approve Certificate</span>
               </button>
+            )}
+            {isApprovingCert && (
+              <CertificateEditorModal
+                studentName={student?.name || student?.email.split("@")[0] || ""}
+                courseTitle={inspectingCourse.courseTitle}
+                confirmLabel="Approve & issue"
+                onConfirm={handleApproveInspectedCertificate}
+                onClose={() => setIsApprovingCert(false)}
+              />
             )}
 
             <div className="text-left sm:text-right">

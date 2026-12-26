@@ -539,7 +539,7 @@ function CourseBuilderContent({ workspace }: { workspace: CourseBuilderWorkspace
       try {
         let courseData: any = null;
         try {
-          const res = await apiFetch(`/courses/${encodeURIComponent(editSlug!)}`);
+          const res = await apiFetch(`/courses/${encodeURIComponent(editSlug!)}?viewer=me`);
           if (res.ok) {
             courseData = await res.json();
           }
