@@ -21,6 +21,17 @@ export interface CertificateSignatory {
   role: string;
 }
 
+/** What an administrator can correct before a certificate is issued. */
+export interface CertificateEdits {
+  studentName: string;
+  courseTitle: string;
+  grade: string;
+  /** YYYY-MM-DD */
+  issuedOn: string;
+  signatoryName: string;
+  signatoryRole: string;
+}
+
 /** The saved signatory; null until an administrator has chosen one. */
 export async function fetchCertificateSignatory(): Promise<CertificateSignatory | null> {
   try {
@@ -97,19 +108,21 @@ export async function fetchPendingCompletions(): Promise<PendingCompletionItem[]
 }
 
 export async function approveCourseCompletion(
-  enrollmentId: string
+  enrollmentId: string,
+  edits: CertificateEdits
 ): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
     const res = await apiFetch(`/admin/enrollments/${encodeURIComponent(enrollmentId)}/approve-completion`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(edits),
     });
     if (res.ok) {
       const data = await res.json();
       return { success: true, data };
     }
     const err = await res.json().catch(() => ({}));
-    return { success: false, error: err.message || "Failed to approve completion" };
+    return { success: false, error: [err.message].flat()[0] || "Failed to approve completion" };
   } catch (err) {
     return { success: false, error: (err as Error).message };
   }
@@ -118,20 +131,20 @@ export async function approveCourseCompletion(
 export async function issueCertificateByAdmin(
   userId: string,
   courseId: string,
-  signatory: CertificateSignatory
+  edits: CertificateEdits
 ): Promise<{ success: boolean; certificate?: any; error?: string }> {
   try {
     const res = await apiFetch("/admin/certificates/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, courseId, signatoryName: signatory.name, signatoryRole: signatory.role }),
+      body: JSON.stringify({ ...edits, userId, courseId }),
     });
     if (res.ok) {
       const data = await res.json();
       return { success: true, certificate: data };
     }
     const err = await res.json().catch(() => ({}));
-    return { success: false, error: err.message || "Failed to issue certificate" };
+    return { success: false, error: [err.message].flat()[0] || "Failed to issue certificate" };
   } catch (err) {
     return { success: false, error: (err as Error).message };
   }

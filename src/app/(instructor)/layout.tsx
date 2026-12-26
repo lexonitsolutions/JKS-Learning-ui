@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { AccessGate } from "@/components/access/access-gate";
+import { TableCards } from "@/components/common/table-cards";
 import { AmbientPageBackground } from "@/components/ui/ambient-page-background";
 import { useMockSession, fetchSessionUser, logoutMockSession } from "@/lib/auth/use-mock-auth";
 import { ShieldAlert, LogOut } from "lucide-react";
@@ -93,7 +94,7 @@ export default function InstructorLayout({ children }: { children: React.ReactNo
       <AmbientPageBackground />
       <DashboardSidebar role="instructor" />
       <main className="relative flex flex-1 flex-col min-w-0">
-        <AccessGate>{children}</AccessGate>
+        <AccessGate><TableCards />{children}</AccessGate>
       </main>
     </div>
   );

@@ -100,7 +100,7 @@ export function ImportCourseModal({
       // Try to fetch full fresh course from backend if available
       let fullCourse = course;
       try {
-        const res = await apiFetch(`/courses/${encodeURIComponent(course.slug || course.id)}`);
+        const res = await apiFetch(`/courses/${encodeURIComponent(course.slug || course.id)}?viewer=me`);
         if (res.ok) {
           const data = await res.json();
           if (data && (Array.isArray(data.sectionsJson) || Array.isArray(data.sections))) {

@@ -1144,30 +1144,6 @@ textarea {
 .table-scroll[data-scrolled-right="true"] thead .sticky-r {
   box-shadow: inset 0 -1px 0 var(--sticky-edge), inset 1px 0 0 var(--sticky-edge), -12px 0 14px -12px var(--sticky-shadow);
 }
-/* Phones: pin only the identity column (kept narrow) so most of the screen
-   is left for the data; the actions column scrolls with the row. */
-@media (max-width: 639px) {
-  .table-scroll {
-    max-height: min(70svh, 640px);
-  }
-  .table-scroll .sticky-r,
-  .table-scroll thead .sticky-r {
-    position: static;
-    box-shadow: none !important;
-  }
-  .table-scroll thead th.sticky-r {
-    position: sticky;
-    right: auto;
-    z-index: 2;
-    box-shadow: inset 0 -1px 0 var(--sticky-edge) !important;
-  }
-  /* A fixed width keeps the wide table from stretching the pinned column. */
-  .table-scroll .sticky-l.sticky-edge {
-    width: 150px !important;
-    min-width: 150px !important;
-    max-width: 150px !important;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .table-scroll thead th,
   .table-scroll tbody > tr > td {
@@ -1361,4 +1337,121 @@ textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .jks-comet { display: none; }
+}
+
+/* A picker with long options (course names) never runs off a phone screen. */
+@layer base {
+  select {
+    max-width: 100%;
+  }
+}
+
+/* ── Tables as cards on phones ────────────────────────────────────────
+   <TableCards> (components/common/table-cards.tsx) marks the tables and copies
+   each heading onto its cells. `!important` is needed against the widths and
+   alignments the tables set for their desktop grid. */
+@media (max-width: 767px) {
+  table[data-cards] {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 0.875rem;
+  }
+  .table-scroll:has(> table[data-cards]) {
+    max-height: none;
+    overflow: visible;
+  }
+  table[data-cards] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cards] > :is(tbody, tfoot) {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border: 0;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    padding: 0.875rem;
+    border: 1px solid var(--border) !important;
+    border-radius: 1rem;
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -16px rgb(15 23 42 / 0.35);
+  }
+  .dark table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) {
+    background-color: var(--surface-elevated);
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr > :is(td, th):not(.hidden, [hidden]) {
+    position: static !important;
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr > :is(td, th) :is(.whitespace-nowrap, .truncate) {
+    white-space: normal;
+  }
+  table[data-cards] [data-cell]:is([data-cell="value"], [data-cell="long"], [data-cell="index"])::before {
+    content: attr(data-label);
+    /* inline-block, so a struck-through price does not strike its label too */
+    display: inline-block;
+    width: 100%;
+    margin-bottom: 0.1875rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  table[data-cards] [data-cell]:is([data-cell="title"], [data-cell="long"], [data-cell="wide"], [data-cell="actions"]) {
+    grid-column: 1 / -1;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) > [data-cell="title"] {
+    order: -1;
+    padding-bottom: 0.75rem !important;
+    border-bottom: 1px solid var(--border) !important;
+    font-size: 0.9375rem;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]):has(> [data-cell="check"]) > [data-cell="title"] {
+    padding-right: 2.25rem !important;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) > [data-cell="check"] {
+    position: absolute !important;
+    top: 0.875rem;
+    right: 0.875rem;
+    left: auto;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) > [data-cell="actions"] {
+    order: 1;
+    padding-top: 0.75rem !important;
+    border-top: 1px solid var(--border) !important;
+  }
+  table[data-cards] [data-cell="actions"] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  /* A finger needs more room than a mouse pointer. */
+  table[data-cards] [data-cell="actions"] :is(button, a, select) {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  table[data-cards] > :is(tbody, tfoot) > tr:not(.hidden, [hidden]) > [data-cell="empty"] {
+    display: none !important;
+  }
 }

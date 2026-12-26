@@ -2,10 +2,12 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Printer, Download, Award, ShieldCheck, CheckCircle2, Loader2 } from "lucide-react";
+import { X, Printer, Download, Award, CheckCircle2, Loader2 } from "lucide-react";
 import { downloadElementAsPdf } from "@/lib/utils/pdf-download";
 import { JKS_LOGO_BASE64 } from "@/lib/utils/logo-base64";
 import { CertificateSignature, drawCertificateSignature } from "@/components/common/certificate-signature";
+import { CertificateSeal } from "@/components/common/certificate-seal";
+import { drawCertificateSeal } from "@/lib/utils/certificate-seal";
 
 export interface CertificateData {
   id: string;
@@ -22,6 +24,139 @@ export interface CertificateData {
 interface CertificateModalProps {
   certificate: CertificateData | null;
   onClose: () => void;
+}
+
+/** The certificate itself, as printed and saved. Also the live preview while an admin edits it. */
+export function CertificateSheet({
+  certificate,
+  ref,
+}: {
+  certificate: CertificateData;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={ref}
+      className="certificate-printable-sheet relative p-3 sm:p-7 md:p-8 text-slate-900 bg-gradient-to-br from-[#FAFCFF] via-[#F3F7FD] to-[#EAF1FC] overflow-hidden select-none"
+    >
+      {/* Double Gold & Royal Blue Border */}
+      <div className="pointer-events-none absolute inset-2 sm:inset-4 rounded-xl sm:rounded-2xl border-2 sm:border-4 border-[#1E40AF]/90" />
+      <div className="pointer-events-none absolute inset-3 sm:inset-5 rounded-lg sm:rounded-xl border border-amber-500/60" />
+
+      {/* Corner Flourishes */}
+      <div className="pointer-events-none absolute top-4 sm:top-6 left-4 sm:left-6 h-4 sm:h-7 w-4 sm:w-7 border-t-2 border-l-2 border-amber-500" />
+      <div className="pointer-events-none absolute top-4 sm:top-6 right-4 sm:right-6 h-4 sm:h-7 w-4 sm:w-7 border-t-2 border-r-2 border-amber-500" />
+      <div className="pointer-events-none absolute bottom-4 sm:bottom-6 left-4 sm:left-6 h-4 sm:h-7 w-4 sm:w-7 border-b-2 border-l-2 border-amber-500" />
+      <div className="pointer-events-none absolute bottom-4 sm:bottom-6 right-4 sm:right-6 h-4 sm:h-7 w-4 sm:w-7 border-b-2 border-r-2 border-amber-500" />
+
+      {/* Subtle Watermark */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.03] select-none">
+        <div className="text-5xl sm:text-9xl font-black rotate-[-15deg] tracking-widest text-blue-950">
+          JKS LEARNING
+        </div>
+      </div>
+
+      <div className="relative z-10 flex flex-col items-center text-center space-y-2 sm:space-y-3 px-2 sm:px-6 py-1">
+        {/* Header / Logo */}
+        <div className="flex items-center justify-center pt-0.5">
+          <img
+            src={JKS_LOGO_BASE64}
+            alt="JKS Learning Technologies Institute"
+            className="h-8 sm:h-11 w-auto max-w-[200px] sm:max-w-[260px] object-contain select-none"
+            style={{ filter: "none", display: "block" }}
+            loading="eager"
+          />
+        </div>
+
+        <div className="space-y-0.5">
+          <div className="text-[9px] sm:text-xs font-black uppercase tracking-[0.2em] sm:tracking-[0.25em] text-[#1E40AF]">
+            JKS Learning Technologies Institute
+          </div>
+          <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-slate-950 tracking-tight font-serif">
+            Certificate of Course Mastery
+          </h1>
+          <div className="h-0.5 w-20 sm:w-32 bg-gradient-to-r from-transparent via-amber-500 to-transparent mx-auto mt-0.5 sm:mt-1" />
+        </div>
+
+        <p className="text-[11px] sm:text-sm text-slate-600 font-medium italic">
+          This is to certify and officially attest that
+        </p>
+
+        <div className="space-y-0.5 max-w-full">
+          <div className="text-xl sm:text-3xl md:text-4xl font-extrabold text-[#1E3A8A] font-serif tracking-wide underline decoration-amber-400 decoration-2 underline-offset-6 break-words">
+            {certificate.studentName}
+          </div>
+        </div>
+
+        <p className="text-[11px] sm:text-sm text-slate-600 max-w-xl leading-relaxed">
+          has successfully completed 100% of the structured curriculum, practical coding assessments, and enterprise architecture capstones for
+        </p>
+
+        <div className="rounded-xl border border-blue-200 bg-blue-50/80 px-4 sm:px-5 py-1 sm:py-1.5 shadow-xs max-w-full">
+          <span className="text-xs sm:text-base font-bold text-slate-950 tracking-tight break-words">
+            {certificate.courseTitle}
+          </span>
+        </div>
+
+        <div className="text-[11px] sm:text-xs text-emerald-800 font-semibold flex items-center gap-1.5 justify-center">
+          <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 shrink-0" />
+          <span>{certificate.grade || "Mastery & Stage Completion (100%)"} · Verified Candidate</span>
+        </div>
+
+        {/* Certificate Footer Row: Mobile-Adaptive & Desktop 3-Column */}
+        <div className="w-full pt-3 sm:pt-4 border-t border-slate-300">
+          {/* Mobile Layout (< sm): Eliminates 4-line squished wrapping */}
+          <div className="sm:hidden space-y-2">
+            <div className="flex justify-center">
+                <CertificateSeal width={84} />
+              </div>
+
+            <div className="flex items-end justify-between gap-2 text-xs pt-1">
+              <div className="text-left space-y-0.5 flex-1 min-w-0 pr-2">
+                <div className="font-mono text-[9px] font-bold text-[#1E40AF] break-all leading-snug">
+                  ID: {certificate.id}
+                </div>
+                <div className="text-[9px] text-slate-500 font-medium">
+                  Issued: {new Date(certificate.issuedDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                </div>
+                <div className="text-[8px] text-slate-400 font-mono">
+                  SHA-256 Ledger
+                </div>
+              </div>
+
+              <div className="shrink-0 pl-2">
+                <CertificateSignature name={certificate.signatoryName} role={certificate.signatoryRole} size="sm" />
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop & Tablet Layout (>= sm) */}
+          <div className="hidden sm:grid grid-cols-3 items-end text-xs">
+            {/* Left Column: ID & Issue Date */}
+            <div className="text-left space-y-0.5">
+              <div className="font-mono text-[10px] sm:text-xs font-bold text-[#1E40AF] break-all">
+                ID: {certificate.id}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
+                Issued: {new Date(certificate.issuedDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+              </div>
+              <div className="text-[9px] text-slate-400 font-mono">
+                SHA-256 Verified Ledger
+              </div>
+            </div>
+
+            {/* Center Column: Golden Certified Seal */}
+            <div className="flex justify-center">
+                <CertificateSeal width={112} />
+              </div>
+
+            {/* Right Column: Signature of Director */}
+            <CertificateSignature name={certificate.signatoryName} role={certificate.signatoryRole} size="lg" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function CertificateModal({ certificate, onClose }: CertificateModalProps) {
@@ -74,6 +209,7 @@ export function CertificateModal({ certificate, onClose }: CertificateModalProps
         orientation: "landscape",
         format: "a4",
         marginMm: 0,
+        keepFrame: true,
         scale: 2,
       });
     } catch (err) {
@@ -210,20 +346,7 @@ export function CertificateModal({ certificate, onClose }: CertificateModalProps
     ctx.font = "14px monospace";
     ctx.fillText("SHA-256 Verified Ledger", 140, 865);
 
-    // Center Official Seal
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#D97706";
-    ctx.beginPath(); ctx.arc(960, 835, 48, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 4; ctx.stroke();
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("OFFICIAL", 960, 830);
-    ctx.fillText("SEAL", 960, 850);
-
-    ctx.fillStyle = "#B45309";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("VERIFIED ACCREDITATION", 960, 905);
+    drawCertificateSeal(ctx, 960, 838, 82);
 
     // Right Signature
     drawCertificateSignature(ctx, 1780, certificate.signatoryName, certificate.signatoryRole);
@@ -365,141 +488,7 @@ export function CertificateModal({ certificate, onClose }: CertificateModalProps
         </div>
 
         {/* Printable Landscape Certificate Sheet */}
-        <div
-          ref={printRef}
-          className="certificate-printable-sheet relative p-3 sm:p-7 md:p-8 text-slate-900 bg-gradient-to-br from-[#FAFCFF] via-[#F3F7FD] to-[#EAF1FC] overflow-hidden select-none"
-        >
-          {/* Double Gold & Royal Blue Border */}
-          <div className="pointer-events-none absolute inset-2 sm:inset-4 rounded-xl sm:rounded-2xl border-2 sm:border-4 border-[#1E40AF]/90" />
-          <div className="pointer-events-none absolute inset-3 sm:inset-5 rounded-lg sm:rounded-xl border border-amber-500/60" />
-
-          {/* Corner Flourishes */}
-          <div className="pointer-events-none absolute top-4 sm:top-6 left-4 sm:left-6 h-4 sm:h-7 w-4 sm:w-7 border-t-2 border-l-2 border-amber-500" />
-          <div className="pointer-events-none absolute top-4 sm:top-6 right-4 sm:right-6 h-4 sm:h-7 w-4 sm:w-7 border-t-2 border-r-2 border-amber-500" />
-          <div className="pointer-events-none absolute bottom-4 sm:bottom-6 left-4 sm:left-6 h-4 sm:h-7 w-4 sm:w-7 border-b-2 border-l-2 border-amber-500" />
-          <div className="pointer-events-none absolute bottom-4 sm:bottom-6 right-4 sm:right-6 h-4 sm:h-7 w-4 sm:w-7 border-b-2 border-r-2 border-amber-500" />
-
-          {/* Subtle Watermark */}
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.03] select-none">
-            <div className="text-5xl sm:text-9xl font-black rotate-[-15deg] tracking-widest text-blue-950">
-              JKS LEARNING
-            </div>
-          </div>
-
-          <div className="relative z-10 flex flex-col items-center text-center space-y-2 sm:space-y-3 px-2 sm:px-6 py-1">
-            {/* Header / Logo */}
-            <div className="flex items-center justify-center pt-0.5">
-              <img
-                src={JKS_LOGO_BASE64}
-                alt="JKS Learning Technologies Institute"
-                className="h-8 sm:h-11 w-auto max-w-[200px] sm:max-w-[260px] object-contain select-none"
-                style={{ filter: "none", display: "block" }}
-                loading="eager"
-              />
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-[9px] sm:text-xs font-black uppercase tracking-[0.2em] sm:tracking-[0.25em] text-[#1E40AF]">
-                JKS Learning Technologies Institute
-              </div>
-              <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-slate-950 tracking-tight font-serif">
-                Certificate of Course Mastery
-              </h1>
-              <div className="h-0.5 w-20 sm:w-32 bg-gradient-to-r from-transparent via-amber-500 to-transparent mx-auto mt-0.5 sm:mt-1" />
-            </div>
-
-            <p className="text-[11px] sm:text-sm text-slate-600 font-medium italic">
-              This is to certify and officially attest that
-            </p>
-
-            <div className="space-y-0.5 max-w-full">
-              <div className="text-xl sm:text-3xl md:text-4xl font-extrabold text-[#1E3A8A] font-serif tracking-wide underline decoration-amber-400 decoration-2 underline-offset-6 break-words">
-                {certificate.studentName}
-              </div>
-            </div>
-
-            <p className="text-[11px] sm:text-sm text-slate-600 max-w-xl leading-relaxed">
-              has successfully completed 100% of the structured curriculum, practical coding assessments, and enterprise architecture capstones for
-            </p>
-
-            <div className="rounded-xl border border-blue-200 bg-blue-50/80 px-4 sm:px-5 py-1 sm:py-1.5 shadow-xs max-w-full">
-              <span className="text-xs sm:text-base font-bold text-slate-950 tracking-tight break-words">
-                {certificate.courseTitle}
-              </span>
-            </div>
-
-            <div className="text-[11px] sm:text-xs text-emerald-800 font-semibold flex items-center gap-1.5 justify-center">
-              <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 shrink-0" />
-              <span>{certificate.grade || "Mastery & Stage Completion (100%)"} · Verified Candidate</span>
-            </div>
-
-            {/* Certificate Footer Row: Mobile-Adaptive & Desktop 3-Column */}
-            <div className="w-full pt-3 sm:pt-4 border-t border-slate-300">
-              {/* Mobile Layout (< sm): Eliminates 4-line squished wrapping */}
-              <div className="sm:hidden space-y-2">
-                <div className="flex flex-col items-center justify-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr from-amber-600 to-amber-300 text-white shadow-md p-0.5 border-2 border-white">
-                    <div className="flex h-full w-full items-center justify-center rounded-full border border-dashed border-amber-100 flex-col">
-                      <ShieldCheck className="h-4 w-4 text-white" />
-                    </div>
-                  </div>
-                  <span className="text-[8px] font-bold uppercase tracking-wider text-amber-700 mt-0.5">
-                    Official Seal · Accredited
-                  </span>
-                </div>
-
-                <div className="flex items-end justify-between gap-2 text-xs pt-1">
-                  <div className="text-left space-y-0.5 flex-1 min-w-0 pr-2">
-                    <div className="font-mono text-[9px] font-bold text-[#1E40AF] break-all leading-snug">
-                      ID: {certificate.id}
-                    </div>
-                    <div className="text-[9px] text-slate-500 font-medium">
-                      Issued: {new Date(certificate.issuedDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                    </div>
-                    <div className="text-[8px] text-slate-400 font-mono">
-                      SHA-256 Ledger
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 pl-2">
-                    <CertificateSignature name={certificate.signatoryName} role={certificate.signatoryRole} size="sm" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Desktop & Tablet Layout (>= sm) */}
-              <div className="hidden sm:grid grid-cols-3 items-end text-xs">
-                {/* Left Column: ID & Issue Date */}
-                <div className="text-left space-y-0.5">
-                  <div className="font-mono text-[10px] sm:text-xs font-bold text-[#1E40AF] break-all">
-                    ID: {certificate.id}
-                  </div>
-                  <div className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
-                    Issued: {new Date(certificate.issuedDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
-                  </div>
-                  <div className="text-[9px] text-slate-400 font-mono">
-                    SHA-256 Verified Ledger
-                  </div>
-                </div>
-
-                {/* Center Column: Golden Certified Seal */}
-                <div className="flex flex-col items-center justify-center">
-                  <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-gradient-to-tr from-amber-600 to-amber-300 text-white shadow-md p-1 border-2 border-white">
-                    <div className="flex h-full w-full items-center justify-center rounded-full border border-dashed border-amber-100 flex-col">
-                      <ShieldCheck className="h-5 w-5 text-white" />
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-700 mt-0.5">
-                    Official Seal
-                  </span>
-                </div>
-
-                {/* Right Column: Signature of Director */}
-                <CertificateSignature name={certificate.signatoryName} role={certificate.signatoryRole} size="lg" />
-              </div>
-            </div>
-          </div>
-        </div>
+        <CertificateSheet ref={printRef} certificate={certificate} />
       </div>
     </div>
   );

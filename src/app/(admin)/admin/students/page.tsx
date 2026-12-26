@@ -612,7 +612,7 @@ export default function AdminStudentsPage() {
 
         {/* Controls & Search Bar */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex flex-1 flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
             <div className="relative w-full sm:w-auto sm:min-w-[280px]">
               <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-400" />
               <input
@@ -625,7 +625,7 @@ export default function AdminStudentsPage() {
             </div>
 
             {/* Filter Tabs with animated pill */}
-            <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-elevated p-1 shadow-xs overflow-x-auto">
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-elevated p-1 shadow-xs max-w-full overflow-x-auto scrollbar-none">
               {[
                 { id: "All", label: `All (${totalRegistered})` },
                 {

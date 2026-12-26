@@ -6,9 +6,9 @@ import {
   ShieldCheck,
   Eye,
   CheckCircle2,
+  PenLine,
   Plus,
   X,
-  Loader2,
   RefreshCw,
   Sparkles,
   Users,
@@ -21,6 +21,7 @@ import { Reveal } from "@/lib/motion/reveal";
 import { motion } from "framer-motion";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { CertificateModal, type CertificateData } from "@/components/common/certificate-modal";
+import { CertificateEditorModal } from "@/components/admin/certificate-editor-modal";
 import { CertificateSignatoryCard } from "@/components/admin/certificate-signatory-card";
 import {
   fetchAdminCertificates,
@@ -28,6 +29,7 @@ import {
   fetchPendingCompletions,
   approveCourseCompletion,
   fetchCertificateSignatory,
+  type CertificateEdits,
   type CertificateSignatory,
   type AdminCertificateItem,
   type PendingCompletionItem,
@@ -50,7 +52,7 @@ function AdminCertificatesContent() {
   const [activeTab, setActiveTab] = useState<"issued" | "pending">(initialTab);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCourse, setSelectedCourse] = useState<string>("ALL");
-  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approving, setApproving] = useState<PendingCompletionItem | null>(null);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Distinct courses for dropdown filter
@@ -128,14 +130,12 @@ function AdminCertificatesContent() {
   const [isIssueModalOpen, setIsIssueModalOpen] = useState<boolean>(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
-  const [isIssuing, setIsIssuing] = useState<boolean>(false);
+  const [editingIssue, setEditingIssue] = useState<boolean>(false);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [signatory, setSignatory] = useState<CertificateSignatory | null>(null);
-  const [issueSignatory, setIssueSignatory] = useState<CertificateSignatory>({ name: "", role: "" });
 
   const openIssueModal = () => {
     setIssueError(null);
-    setIssueSignatory(signatory ?? { name: "", role: "" });
     setIsIssueModalOpen(true);
   };
 
@@ -188,68 +188,45 @@ function AdminCertificatesContent() {
     loadAllData();
   };
 
-  const handleApproveCompletion = async (enrollmentId: string, studentName: string, courseTitle: string) => {
-    if (!signatory) {
-      setActionMessage({ type: "error", text: "Save the certificate signatory first, then approve." });
-      document.getElementById("certificate-signatory")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    setApprovingId(enrollmentId);
-    setActionMessage(null);
-    const res = await approveCourseCompletion(enrollmentId);
-    if (res.success) {
-      setActionMessage({
-        type: "success",
-        text: `Successfully approved 100% course completion and issued certificate for ${studentName} (${courseTitle})!`,
-      });
-      await loadAllData();
-    } else {
-      setActionMessage({
-        type: "error",
-        text: res.error || "Failed to approve course completion.",
-      });
-    }
-    setApprovingId(null);
+  const handleApprove = async (item: PendingCompletionItem, edits: CertificateEdits) => {
+    const res = await approveCourseCompletion(item.enrollmentId, edits);
+    if (!res.success) return res.error || "Failed to approve course completion.";
+    setApproving(null);
+    setActionMessage({ type: "success", text: `Certificate issued to ${edits.studentName} for ${edits.courseTitle}.` });
+    await loadAllData();
+    return null;
   };
 
-  const handleIssueCertificate = async (e: React.FormEvent) => {
+  const issueStudent = students.find((s) => s.id === selectedStudentId);
+  const issueEnrollment = eligibleEnrollments.find((e) => e.courseId === selectedCourseId);
+
+  // Step one picks the student and course; the certificate is checked in step two.
+  const handleContinueToEditor = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedStudentId || !selectedCourseId) {
+    if (!issueStudent || !issueEnrollment) {
       setIssueError("Please select both a student and a course.");
       return;
     }
+    setIsIssueModalOpen(false);
+    setEditingIssue(true);
+  };
 
-    const chosen = { name: issueSignatory.name.trim(), role: issueSignatory.role.trim() };
-    if (chosen.name.length < 2 || chosen.role.length < 2) {
-      setIssueError("Enter the signatory's name and designation.");
-      return;
-    }
-
-    setIsIssuing(true);
-    setIssueError(null);
-
-    const res = await issueCertificateByAdmin(selectedStudentId, selectedCourseId, chosen);
-    if (res.success) {
-      setIsIssueModalOpen(false);
-      await loadAllData();
-      const student = students.find((s) => s.id === selectedStudentId);
-      const course = courses.find((c) => (c as any).id === selectedCourseId || c.slug === selectedCourseId);
-      setSelectedCourseId("");
-      if (student && course && res.certificate) {
-        setSelectedCert({
-          id: res.certificate.verificationId || "CERT-" + Date.now(),
-          studentName: student.name || student.email.split("@")[0],
-          courseTitle: course.title,
-          issuedDate: new Date().toISOString(),
-          grade: "Mastery & Stage Completion (100%)",
-          signatoryName: chosen.name,
-          signatoryRole: chosen.role,
-        });
-      }
-    } else {
-      setIssueError(res.error || "Failed to issue certificate");
-    }
-    setIsIssuing(false);
+  const handleIssue = async (edits: CertificateEdits) => {
+    const res = await issueCertificateByAdmin(selectedStudentId, selectedCourseId, edits);
+    if (!res.success) return res.error || "Failed to issue certificate";
+    setEditingIssue(false);
+    setSelectedCourseId("");
+    setSelectedCert({
+      id: res.certificate.verificationId,
+      studentName: edits.studentName,
+      courseTitle: edits.courseTitle,
+      issuedDate: res.certificate.issuedAt,
+      grade: edits.grade,
+      signatoryName: edits.signatoryName,
+      signatoryRole: edits.signatoryRole,
+    });
+    await loadAllData();
+    return null;
   };
 
   return (
@@ -617,21 +594,14 @@ function AdminCertificatesContent() {
                         <td className="pr-4 py-3.5 pl-4 text-right whitespace-nowrap last:rounded-r-2xl">
                           <button
                             type="button"
-                            onClick={() => handleApproveCompletion(p.enrollmentId, p.studentName, p.courseTitle)}
-                            disabled={approvingId === p.enrollmentId}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition-all cursor-pointer"
+                            onClick={() => {
+                              setActionMessage(null);
+                              setApproving(p);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-all cursor-pointer"
                           >
-                            {approvingId === p.enrollmentId ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                <span>Approving...</span>
-                              </>
-                            ) : (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Approve &amp; Issue Certificate</span>
-                              </>
-                            )}
+                            <PenLine className="h-3.5 w-3.5" />
+                            <span>Review &amp; Approve</span>
                           </button>
                         </td>
                       </tr>
@@ -786,7 +756,7 @@ function AdminCertificatesContent() {
               </button>
             </div>
 
-            <form onSubmit={handleIssueCertificate} className="mt-4 space-y-4">
+            <form onSubmit={handleContinueToEditor} className="mt-4 space-y-4">
               {issueError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 dark:bg-rose-950/50 dark:border-rose-900 text-xs font-semibold text-rose-700 dark:text-rose-400">
                   {issueError}
@@ -851,27 +821,6 @@ function AdminCertificatesContent() {
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    ["name", "Signatory name", "Who signs this certificate"],
-                    ["role", "Designation", "e.g. Academic Director"],
-                  ] as const
-                ).map(([key, label, placeholder]) => (
-                  <label key={key} className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    {label}
-                    <input
-                      value={issueSignatory[key]}
-                      onChange={(e) => setIssueSignatory((prev) => ({ ...prev, [key]: e.target.value }))}
-                      placeholder={placeholder}
-                      maxLength={80}
-                      required
-                      className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-elevated px-3 py-2.5 text-sm font-normal text-slate-900 dark:text-white focus:border-primary-blue focus:outline-none"
-                    />
-                  </label>
-                ))}
-              </div>
-
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
@@ -882,25 +831,36 @@ function AdminCertificatesContent() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isIssuing}
+                  disabled={!issueEnrollment}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-primary-fill px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-primary-blue/25 hover:bg-blue-600 disabled:opacity-50 cursor-pointer"
                 >
-                  {isIssuing ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Issuing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Award className="h-3.5 w-3.5" />
-                      <span>Issue Certificate</span>
-                    </>
-                  )}
+                  <PenLine className="h-3.5 w-3.5" />
+                  <span>Continue to certificate</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {approving && (
+        <CertificateEditorModal
+          studentName={approving.studentName}
+          courseTitle={approving.courseTitle}
+          confirmLabel="Approve & issue"
+          onConfirm={(edits) => handleApprove(approving, edits)}
+          onClose={() => setApproving(null)}
+        />
+      )}
+
+      {editingIssue && issueStudent && issueEnrollment && (
+        <CertificateEditorModal
+          studentName={issueStudent.name || issueStudent.email.split("@")[0]}
+          courseTitle={issueEnrollment.courseTitle}
+          confirmLabel="Issue certificate"
+          onConfirm={handleIssue}
+          onClose={() => setEditingIssue(false)}
+        />
       )}
 
       {/* Certificate Preview & Print Modal */}
