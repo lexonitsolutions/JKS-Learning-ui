@@ -205,7 +205,7 @@ export function SpreadsheetGrid(props: Props) {
       // The sheet stays light in dark mode, like paper, so chosen colours read the same.
       className="h-full overflow-auto bg-[#f8f9fa] text-black outline-none [color-scheme:light]"
     >
-      <table className="border-separate border-spacing-0 bg-white" style={{ width: totalWidth, tableLayout: "fixed", zoom: zoom / 100 }}>
+      <table data-table="keep" className="border-separate border-spacing-0 bg-white" style={{ width: totalWidth, tableLayout: "fixed", zoom: zoom / 100 }}>
         <colgroup>
           <col style={{ width: ROW_HEAD }} />
           {Array.from({ length: sheet.cols }, (_, c) => (

@@ -487,12 +487,12 @@ export default function AdminLeadsPage() {
                             <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                               {lead.name}
                             </div>
-                            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-mono">
+                            <div className="flex flex-wrap items-center gap-x-2 mt-0.5 text-[11px] text-slate-500 font-mono">
                               <span>{lead.phone}</span>
                               {lead.email && (
                                 <>
-                                  <span>·</span>
-                                  <span className="font-sans truncate max-w-[140px]">{lead.email}</span>
+                                  <span className="hidden md:inline">·</span>
+                                  <span className="font-sans md:truncate md:max-w-[140px]">{lead.email}</span>
                                 </>
                               )}
                             </div>

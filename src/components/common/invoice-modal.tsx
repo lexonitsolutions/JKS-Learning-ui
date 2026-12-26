@@ -208,7 +208,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
 
           {/* Line Items Table (Desktop & Tablet) */}
           <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table data-table="keep" className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b-2 border-slate-900 text-slate-600 font-black uppercase text-[10px] tracking-wider">
                   <th className="py-3 px-2">Item / Course Description</th>

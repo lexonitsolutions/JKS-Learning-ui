@@ -9,6 +9,8 @@ export interface PdfExportOptions {
   scale?: number;
   filename?: string;
   singlePageFit?: boolean;
+  /** Keep the document's own border, e.g. the certificate's blue frame. */
+  keepFrame?: boolean;
   /** "resume": continue on more pages, never cutting through a line or a bullet point. */
   pageBreaks?: "resume";
 }
@@ -121,7 +123,7 @@ export async function downloadElementAsPdf(
   const originalChildTransition = child ? child.style.transition : "";
   if (child) {
     child.style.boxShadow = "none";
-    child.style.borderRadius = "0px";
+    if (!options?.keepFrame) child.style.borderRadius = "0px";
     child.style.transition = "none";
   }
 
@@ -132,24 +134,32 @@ export async function downloadElementAsPdf(
     tempCanvas = document.createElement("canvas");
     tempCanvas.width = 1;
     tempCanvas.height = 1;
-    tempCtx = tempCanvas.getContext("2d");
+    tempCtx = tempCanvas.getContext("2d", { willReadFrequently: true });
   }
 
-  const safeColor = (str: string): string => {
-    if (!str || !/(?:lab|lch|oklab|oklch|color-mix)\(/i.test(str)) return str;
-    if (tempCtx) {
-      try {
-        tempCtx.fillStyle = "#000000";
-        tempCtx.fillStyle = str;
-        const res = tempCtx.fillStyle;
-        if (res && !/(?:lab|lch|oklab|oklch|color-mix)\(/i.test(res)) {
-          return res;
-        }
-      } catch {
-        // ignore
-      }
+  // html2canvas reads only the older colour formats. Each modern colour is painted
+  // and read back, so gradients and shadows keep their other parts.
+  const translated = new Map<string, string>();
+  const toRgb = (color: string): string => {
+    const known = translated.get(color);
+    if (known) return known;
+    let rgb = "rgb(15, 23, 42)";
+    if (tempCtx && CSS.supports("color", color)) {
+      tempCtx.clearRect(0, 0, 1, 1);
+      tempCtx.fillStyle = color;
+      tempCtx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = tempCtx.getImageData(0, 0, 1, 1).data;
+      rgb = a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
     }
-    return "rgb(15, 23, 42)";
+    translated.set(color, rgb);
+    return rgb;
+  };
+  const safeColor = (str: string): string => {
+    if (!str || !/(?:lab|lch|color-mix|color)\(|\bin (?:ok)?(?:lab|lch)\b/i.test(str)) return str;
+    return str
+      .replace(/\(in (?:ok)?(?:lab|lch)[^,()]*,\s*/gi, "(")
+      .replace(/ in (?:ok)?(?:lab|lch)[^,()]*(?=,)/gi, "")
+      .replace(/(?:oklab|oklch|lab|lch|color-mix|color)\((?:[^()]|\([^()]*\))*\)/gi, toRgb);
   };
 
   const createSafeComputedStyleProxy = (style: CSSStyleDeclaration) => {
@@ -192,11 +202,9 @@ export async function downloadElementAsPdf(
   // html2canvas finds the text baseline with a small inline image. The site's
   // "img { display: block }" breaks that and every line is drawn too low, away
   // from its bullet and across the page cut.
-  const baselineFix = options?.pageBreaks === "resume" ? document.createElement("style") : null;
-  if (baselineFix) {
-    baselineFix.textContent = 'body > div[style*="visibility: hidden"] > img { display: inline !important; }';
-    document.head.appendChild(baselineFix);
-  }
+  const baselineFix = document.createElement("style");
+  baselineFix.textContent = 'body > div[style*="visibility: hidden"] > img { display: inline !important; }';
+  document.head.appendChild(baselineFix);
 
   try {
     const canvas = await html2canvas(element, {
@@ -305,7 +313,7 @@ export async function downloadElementAsPdf(
         clonedElement.style.color = "#0f172a";
         clonedElement.style.boxShadow = "none";
         clonedElement.style.borderRadius = "0px";
-        clonedElement.style.border = "none";
+        if (!options?.keepFrame) clonedElement.style.border = "none";
         clonedElement.style.transform = "none";
         clonedElement.style.transition = "none";
         clonedElement.style.margin = "0 auto";
@@ -326,7 +334,9 @@ export async function downloadElementAsPdf(
         clonedDoc.body.style.overflow = "visible";
 
         const clonedChild = clonedElement.firstElementChild as HTMLElement | null;
-        if (clonedChild) {
+        if (clonedChild && options?.keepFrame) {
+          clonedChild.style.boxShadow = "none";
+        } else if (clonedChild) {
           clonedChild.style.borderRadius = "0px";
           clonedChild.style.boxShadow = "none";
           clonedChild.style.transition = "none";
@@ -558,7 +568,7 @@ export async function downloadElementAsPdf(
       URL.revokeObjectURL(blobUrl);
     }, 2000);
   } finally {
-    baselineFix?.remove();
+    baselineFix.remove();
     if (typeof window !== "undefined" && originalHostGetComputedStyle) {
       window.getComputedStyle = originalHostGetComputedStyle;
     }

@@ -223,7 +223,7 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
   const rootHref = isAdmin ? "/admin" : isStaff ? "/staff" : isHead ? "/head" : isInstructor ? "/instructor" : "/dashboard";
 
   // The person's own choice (pinned), the 5-second idle rail, and a temporary
-  // hover/focus "peek" that floats over the page without moving it.
+  // hover/focus "peek". The page makes room for the peek, so nothing is covered.
   const [pinnedCollapsed, setPinnedCollapsed] = useState(false);
   const [autoRailed, setAutoRailed] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -647,10 +647,10 @@ export function DashboardSidebar({ role = "student" }: { role?: "student" | "adm
 
   return (
     <>
-      {/* Desktop Layout Spacer to hold horizontal space in flex container */}
+      {/* Holds the sidebar's place in the page. Same width, speed and easing as the sidebar. */}
       <div
-        className={`hidden md:block shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none print:hidden ${
-          isRail ? "w-[80px]" : "w-[260px]"
+        className={`hidden md:block shrink-0 transition-[width] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none print:hidden ${
+          isCollapsed ? "w-[80px]" : "w-[260px]"
         }`}
         aria-hidden="true"
       />

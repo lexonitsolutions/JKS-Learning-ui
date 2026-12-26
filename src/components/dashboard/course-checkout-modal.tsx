@@ -86,7 +86,7 @@ export function CourseCheckoutModal({
   const [accountEmail, setAccountEmail] = useState(detectedEmail);
   const [emailTouched, setEmailTouched] = useState(false);
   const [phone, setPhone] = useState(
-    detectedPhone ? detectedPhone.replace(/[^0-9]/g, "").slice(0, 10) : ""
+    detectedPhone ? detectedPhone.replace(/[^0-9]/g, "").slice(-10) : ""
   );
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [selectedBatch, setSelectedBatch] = useState("Weekday Live Evening (7:00 PM - 8:30 PM IST)");

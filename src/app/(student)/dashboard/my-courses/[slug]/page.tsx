@@ -4,6 +4,8 @@ import { CourseTrackerTab } from "@/components/tracker/course-tracker-tab";
 
 import React, { useState, useEffect, use, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { trialPath } from "@/lib/data/course-trial";
 import { AiCourseCopilot } from "@/components/courses/ai-course-copilot";
 import { fetchCodeContext, playgroundHref, type CodeContext } from "@/lib/data/code-api";
 import Image from "next/image";
@@ -125,6 +127,7 @@ export default function CourseLearningHubPage({
 }) {
   const resolvedParams = use(params);
   const slug = resolvedParams.slug;
+  const router = useRouter();
   const session = useMockSession();
   const { user: clerkUser } = useUser();
   const studentName = clerkUser?.fullName || session?.name || "Student Learner";
@@ -296,6 +299,10 @@ export default function CourseLearningHubPage({
           const prog = await fetchCourseProgress(slug, effectiveEmail);
           if (prog.status) {
             setEnrollmentStatus(prog.status);
+          } else if (live?.lessonsLocked) {
+            // Not enrolled: only the free lessons are open, on their own page.
+            router.replace(trialPath(slug));
+            return;
           }
           if (prog.rejectionReason) {
             setRejectionReason(prog.rejectionReason);
@@ -385,7 +392,7 @@ export default function CourseLearningHubPage({
     };
 
     loadData();
-  }, [slug, effectiveEmail]);
+  }, [slug, effectiveEmail, router]);
 
   // Pick up curriculum and assignment edits made by an admin while this tab
   // was open, without disturbing the progress state loaded above.
@@ -1360,6 +1367,12 @@ export default function CourseLearningHubPage({
                   className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition-colors"
                 >
                   Return to My Courses
+                </Link>
+                <Link
+                  href={trialPath(slug)}
+                  className="rounded-xl border border-amber-400 bg-white px-5 py-2.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-700 dark:bg-transparent dark:text-amber-100 dark:hover:bg-amber-900/40"
+                >
+                  Watch the free lessons
                 </Link>
               </div>
             </div>

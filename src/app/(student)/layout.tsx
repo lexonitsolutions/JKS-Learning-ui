@@ -6,6 +6,7 @@ import { AmbientPageBackground } from "@/components/ui/ambient-page-background";
 import { StudentPhoneGuard } from "@/components/common/student-phone-guard";
 import { StudentAuthGuard } from "@/components/common/student-auth-guard";
 import { AccessGate } from "@/components/access/access-gate";
+import { TableCards } from "@/components/common/table-cards";
 import { VIEW_COOKIE } from "@/lib/access/paths";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
       <DashboardSidebar role="student" />
       {session?.role === "admin" ? null : <StudentPhoneGuard />}
       <main className="relative flex flex-1 flex-col min-w-0">
-        <AccessGate>{children}</AccessGate>
+        <AccessGate><TableCards />{children}</AccessGate>
       </main>
     </div>
   );

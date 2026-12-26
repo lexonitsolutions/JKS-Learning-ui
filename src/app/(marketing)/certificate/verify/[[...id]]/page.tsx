@@ -24,6 +24,8 @@ import { apiFetch } from "@/lib/api/base-url";
 import { downloadElementAsPdf } from "@/lib/utils/pdf-download";
 import { JKS_LOGO_BASE64 } from "@/lib/utils/logo-base64";
 import { CertificateSignature, drawCertificateSignature } from "@/components/common/certificate-signature";
+import { CertificateSeal } from "@/components/common/certificate-seal";
+import { drawCertificateSeal } from "@/lib/utils/certificate-seal";
 
 interface VerificationResult {
   valid: boolean;
@@ -119,6 +121,7 @@ function CertificateVerifyContent() {
         orientation: "landscape",
         format: "a4",
         marginMm: 0,
+        keepFrame: true,
         scale: 2,
       });
     } catch (err) {
@@ -244,7 +247,7 @@ function CertificateVerifyContent() {
     // Mastery Badge
     ctx.fillStyle = "#059669";
     ctx.font = "bold 18px sans-serif";
-    ctx.fillText("✔ Mastery & Stage Completion (100%) · Verified Candidate", 960, 675);
+    ctx.fillText(`✔ ${result.grade || "Mastery & Stage Completion (100%)"} · Verified Candidate`, 960, 675);
 
     // Divider
     ctx.strokeStyle = "#CBD5E1";
@@ -263,20 +266,7 @@ function CertificateVerifyContent() {
     ctx.font = "14px monospace";
     ctx.fillText("SHA-256 Verified Ledger", 140, 865);
 
-    // Center Official Seal
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#D97706";
-    ctx.beginPath(); ctx.arc(960, 835, 48, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 4; ctx.stroke();
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("OFFICIAL", 960, 830);
-    ctx.fillText("SEAL", 960, 850);
-
-    ctx.fillStyle = "#B45309";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("VERIFIED ACCREDITATION", 960, 905);
+    drawCertificateSeal(ctx, 960, 838, 82);
 
     // Right Signature
     drawCertificateSignature(ctx, 1780, result.directorName, result.directorRole);
@@ -551,16 +541,9 @@ function CertificateVerifyContent() {
                     {/* Mobile Layout (< sm): Eliminates 4-line squished wrapping */}
                     <div className="sm:hidden space-y-3">
                       {/* Official Seal in Center */}
-                      <div className="flex flex-col items-center justify-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-amber-600 to-amber-300 text-white shadow-md p-0.5 border-2 border-white">
-                          <div className="flex h-full w-full items-center justify-center rounded-full border border-dashed border-amber-100 flex-col">
-                            <ShieldCheck className="h-5 w-5 text-white" />
-                          </div>
-                        </div>
-                        <span className="text-[8px] font-bold uppercase tracking-wider text-amber-700 mt-1">
-                          Official Seal · Accredited
-                        </span>
-                      </div>
+                      <div className="flex justify-center">
+                <CertificateSeal width={88} />
+              </div>
 
                       {/* Credentials & Signature Row */}
                       <div className="flex items-end justify-between gap-2 text-xs pt-1">
@@ -598,16 +581,9 @@ function CertificateVerifyContent() {
                       </div>
 
                       {/* Center Column: Golden Certified Seal */}
-                      <div className="flex flex-col items-center justify-center">
-                        <div className="flex h-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-gradient-to-tr from-amber-600 to-amber-300 text-white shadow-md p-1 border-2 border-white">
-                          <div className="flex h-full w-full items-center justify-center rounded-full border border-dashed border-amber-100 flex-col">
-                            <ShieldCheck className="h-6 w-6 text-white" />
-                          </div>
-                        </div>
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-amber-700 mt-1">
-                          Official Seal
-                        </span>
-                      </div>
+                      <div className="flex justify-center">
+                <CertificateSeal width={120} />
+              </div>
 
                       {/* Right Column: Signature of Director */}
                       <CertificateSignature name={result.directorName} role={result.directorRole} size="lg" />

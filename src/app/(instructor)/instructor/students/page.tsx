@@ -240,19 +240,19 @@ function InstructorStudentsContent() {
               href={`/instructor/students/${st.slug}`}
               className="rounded-[22px] border border-white/80 dark:border-slate-800/80 bg-white/95 dark:bg-surface-secondary p-5 shadow-sm space-y-3.5 active:scale-[0.99] transition-all hover:border-blue-300 dark:hover:border-blue-600/50"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/40 text-xs font-black text-[#2563EB] dark:text-blue-400">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/40 text-xs font-black text-[#2563EB] dark:text-blue-400">
                     {st.initials}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-extrabold text-slate-900 dark:text-white text-sm">{st.name}</div>
-                    <div className="text-[11px] text-slate-400 dark:text-slate-400">{st.email}</div>
+                    <div className="break-words text-[11px] text-slate-400 dark:text-slate-400">{st.email}</div>
                   </div>
                 </div>
 
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                     st.status === "Completed"
                       ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400"
                       : st.status === "Needs Attention"

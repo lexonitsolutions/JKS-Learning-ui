@@ -37,6 +37,8 @@ export interface VideoItem {
   videoUrl: string; // Blob URL, MP4 link, or YouTube / Vimeo private/unlisted embed URL
   order: number;
   isFreeDemo?: boolean;
+  /** The server left the video link out: this person has not enrolled. */
+  isLocked?: boolean;
   completed?: boolean;
   notes?: string;
   interviewQuestions?: VideoInterviewQuestion[];
@@ -344,6 +346,8 @@ export interface FullCourse {
   syllabusTemplateId?: string | null;
   syllabusTemplate?: any;
   learningRules?: LearningRules;
+  /** True when the server sent the trial copy: this person has not enrolled. */
+  lessonsLocked?: boolean;
 }
 
 export interface StudentCourseProgress {
@@ -771,9 +775,10 @@ export async function syncCoursesWithBackend(): Promise<FullCourse[]> {
                   durationSeconds: v.durationSeconds || 300,
                   durationFormatted: v.durationFormatted || "5:00",
                   videoType: (v.videoType as any) || "url",
-                  videoUrl: v.videoUrl || v.providerAssetId || "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                  videoUrl: v.videoUrl || v.providerAssetId || "",
                   order: v.order || vIdx + 1,
                   isFreeDemo: Boolean(v.isFreeDemo),
+                  isLocked: Boolean(v.isLocked),
                   notes: v.notes || "",
                 })),
               }));
@@ -943,9 +948,10 @@ export function normalizeDbCourse(dbCourse: any, existing?: FullCourse): FullCou
           durationSeconds: v.durationSeconds || 300,
           durationFormatted: v.durationFormatted || "5:00",
           videoType: (v.videoType as any) || "url",
-          videoUrl: v.videoUrl || v.providerAssetId || "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          videoUrl: v.videoUrl || v.providerAssetId || "",
           order: v.order || vIdx + 1,
           isFreeDemo: Boolean(v.isFreeDemo),
+          isLocked: Boolean(v.isLocked),
           notes: v.notes || "",
         })),
       }));
@@ -1077,6 +1083,7 @@ function buildNormalizedCourse(dbCourse: any, existing: FullCourse | undefined, 
     instructorUserIds: dbCourse?.instructorUserIds || existing?.instructorUserIds || ["6aafc1a7d80072434f90eb89"],
     instructorName: dbCourse?.instructorUsers?.[0]?.name || existing?.instructorName || "Davood Khan",
     learningRules: normalizeLearningRules(dbCourse?.learningRules ?? existing?.learningRules),
+    lessonsLocked: Boolean(dbCourse?.lessonsLocked),
   };
 }
 
@@ -1107,7 +1114,8 @@ export function cacheCourseLocally(course: FullCourse): FullCourse {
 export async function fetchLiveCourseBySlug(slug: string): Promise<FullCourse | null> {
   if (!slug) return null;
   try {
-    const res = await apiFetch(`/courses/${encodeURIComponent(slug)}`, {
+    // `viewer=me`: an expired sign-in is renewed instead of getting the visitor's copy.
+    const res = await apiFetch(`/courses/${encodeURIComponent(slug)}?viewer=me`, {
       cache: "no-store",
       headers: { Accept: "application/json" },
     });

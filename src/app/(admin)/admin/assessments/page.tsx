@@ -591,7 +591,7 @@ export default function AdminAssessmentsPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* Course Dropdown Filter */}
-                <div className={openGroup ? "hidden" : "relative"}>
+                <div className={openGroup ? "hidden" : "relative max-w-full"}>
                   <select
                     value={selectedCourse}
                     onChange={(e) => setSelectedCourse(e.target.value)}
