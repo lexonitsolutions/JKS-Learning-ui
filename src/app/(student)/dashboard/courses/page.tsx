@@ -32,11 +32,13 @@ import { useMockSession } from "@/lib/auth/use-mock-auth";
 import { useStudentBookmarks } from "@/lib/data/bookmarks-store";
 import {
   useAllCourses,
+  useStudentCourseAccess,
   useStudentOwnedCourses,
   enrollStudentCourse,
   unenrollStudentCourse,
   type FullCourse,
 } from "@/lib/data/courses-store";
+import { ENROLLMENT_STATUS, isClosedAccess } from "@/components/common/enrollment-status";
 import { getExactStudentCourseProgress } from "@/lib/data/enrollments-api";
 import { CourseCheckoutModal } from "@/components/dashboard/course-checkout-modal";
 
@@ -151,6 +153,7 @@ export default function StudentAllCoursesPage() {
   const allCourses = useAllCourses();
   const ownedCourses = useStudentOwnedCourses(email);
   const ownedSlugs = useMemo(() => ownedCourses.map((c) => c.slug), [ownedCourses]);
+  const accessBySlug = useStudentCourseAccess(email);
   const { isBookmarked, toggleBookmark } = useStudentBookmarks(email);
 
   const catalogCourses = useMemo(() => {
@@ -288,6 +291,7 @@ export default function StudentAllCoursesPage() {
         <Reveal variant="stagger" className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
           {filteredCourses.map((course) => {
             const isOwned = ownedSlugs.includes(course.slug);
+            const access = accessBySlug[course.slug] ?? "none";
 
             return (
               <TiltCard key={course.id} className="h-full">
@@ -372,8 +376,12 @@ export default function StudentAllCoursesPage() {
                     </div>
 
                     {isOwned && (
-                      <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 rounded-md sm:rounded-lg bg-emerald-500 px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-extrabold uppercase text-white shadow-xs">
-                        Enrolled
+                      <div
+                        className={`absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 rounded-md sm:rounded-lg px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-extrabold uppercase shadow-xs ${
+                          isClosedAccess(access) ? ENROLLMENT_STATUS[access].badge : "bg-emerald-500 text-white"
+                        }`}
+                      >
+                        {isClosedAccess(access) ? ENROLLMENT_STATUS[access].label : "Enrolled"}
                       </div>
                     )}
                   </div>
@@ -451,6 +459,18 @@ export default function StudentAllCoursesPage() {
                               <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                               <span className="truncate">On Hold</span>
                             </div>
+                          );
+                        }
+                        if (isClosedAccess(access)) {
+                          const { label, tone, Icon } = ENROLLMENT_STATUS[access];
+                          return (
+                            <Link
+                              href={`/dashboard/my-courses/${course.slug}`}
+                              className={`w-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg sm:rounded-xl border py-2 sm:py-2.5 px-2 sm:px-4 text-center text-[11px] sm:text-xs font-bold ${tone}`}
+                            >
+                              <Icon className={`h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 ${access === "checking" ? "animate-spin" : ""}`} />
+                              <span>{label}</span>
+                            </Link>
                           );
                         }
                         return (
@@ -576,6 +596,8 @@ export default function StudentAllCoursesPage() {
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
               {catalogCourses.filter((c) => !c.isBundle && c.price > 0).map((c) => {
                 const isOwned = ownedSlugs.includes(c.slug);
+                const access = accessBySlug[c.slug] ?? "none";
+                const ownedLabel = isClosedAccess(access) ? ENROLLMENT_STATUS[access].label : "Enrolled";
                 const isSelected = selectedBundleCourses.includes(c.slug);
 
                 return (
@@ -612,7 +634,7 @@ export default function StudentAllCoursesPage() {
                           <span className="text-xs font-bold text-slate-900 dark:text-white">{c.title}</span>
                           {isOwned && (
                             <span className="rounded-md bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800">
-                              Already Enrolled
+                              {isClosedAccess(access) ? "Already requested" : "Already enrolled"}
                             </span>
                           )}
                         </div>
@@ -623,7 +645,7 @@ export default function StudentAllCoursesPage() {
                     </div>
 
                     <span className={`text-xs font-bold ${isOwned ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>
-                      {isOwned ? "Enrolled" : `₹${c.price.toLocaleString("en-IN")}`}
+                      {isOwned ? ownedLabel : `₹${c.price.toLocaleString("en-IN")}`}
                     </span>
                   </div>
                 );
@@ -712,7 +734,7 @@ export default function StudentAllCoursesPage() {
           if (checkoutCourse?.isBundle) {
             selectedBundleCourses.forEach((s) => enrollStudentCourse(s));
           }
-          setEnrolledNotification(`Successfully enrolled in ${checkoutCourse?.title || "course"}!`);
+          setEnrolledNotification(`Your enrollment for ${checkoutCourse?.title || "the course"} was submitted. See its status in My Courses.`);
           setTimeout(() => setEnrolledNotification(null), 4000);
         }}
       />

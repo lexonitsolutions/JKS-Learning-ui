@@ -19,6 +19,8 @@ function pickMimeType(): string | undefined {
 interface Props {
   /** Receives the recognised text; the caller puts it in the editable answer field. */
   onTranscript: (text: string) => void;
+  /** Called just before the microphone opens, so the question stops being read aloud. */
+  onRecordStart?: () => void;
   disabled?: boolean;
 }
 
@@ -28,7 +30,7 @@ interface Props {
  * reviews/edits it and submits manually. If transcription is not configured the
  * server says so and we show that message, never a fake result.
  */
-export function VoiceAnswerButton({ onTranscript, disabled }: Props) {
+export function VoiceAnswerButton({ onTranscript, onRecordStart, disabled }: Props) {
   const [state, setState] = useState<RecState>("idle");
   const [seconds, setSeconds] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function VoiceAnswerButton({ onTranscript, disabled }: Props) {
       return;
     }
 
+    onRecordStart?.();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BrainCircuit, Clock, FileText, Loader2, RefreshCcw, Send } from "lucide-react";
+import { BrainCircuit, Clock, FileText, Loader2, RefreshCcw, Send, Square, Volume2, VolumeX } from "lucide-react";
+import { useQuestionVoice, type VoiceStatus } from "./use-question-voice";
 import { VoiceAnswerButton } from "./voice-answer-button";
+import { unlockSpeech } from "@/lib/utils/question-speech";
 import {
   fetchInterviewState,
   finishInterview,
@@ -23,18 +25,74 @@ const draftKey = (id: string) => `jks_interview_draft_${id}`;
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-function InterviewerBubble({ leadIn, question, number }: { leadIn: string | null; question: string; number: number }) {
+/** Moving sound bars while the interviewer is talking. */
+function SpeakingBars() {
+  return (
+    <span aria-hidden className="flex h-4 items-center gap-[3px]">
+      {[0, 160, 320, 90].map((delay) => (
+        <span
+          key={delay}
+          className="h-full w-[3px] origin-center animate-voice-bar rounded-full bg-current motion-reduce:animate-none"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+interface BubbleVoice {
+  status: VoiceStatus;
+  play: () => void;
+  stop: () => void;
+}
+
+function InterviewerBubble({
+  leadIn,
+  question,
+  number,
+  voice,
+}: {
+  leadIn: string | null;
+  question: string;
+  number: number;
+  /** Only the current question can be played. */
+  voice?: BubbleVoice;
+}) {
+  const speaking = voice?.status === "speaking";
   return (
     <div className="flex items-start gap-2.5">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white">
-        <BrainCircuit className="h-4 w-4" />
+      <div
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white transition-shadow duration-300 ${
+          speaking ? "shadow-[0_0_0_4px_rgba(37,99,235,0.2),0_0_18px_rgba(37,99,235,0.55)]" : ""
+        }`}
+      >
+        {speaking ? <SpeakingBars /> : <BrainCircuit className="h-4 w-4" />}
       </div>
       <div className="max-w-[88%] rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-surface-elevated sm:max-w-[80%]">
         <p className="text-[10.5px] font-bold uppercase tracking-wide text-[#2563EB] dark:text-blue-400">
-          AI interviewer · Question {number}
+          JKS AI Assistant · Question {number}
         </p>
-        {leadIn && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{leadIn}</p>}
+        {leadIn && (
+          // The first one is the interviewer introducing itself, so it reads as speech, not as an aside.
+          <p className={number === 1 ? "mt-1 mb-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300" : "mt-1 text-sm text-slate-500 dark:text-slate-400"}>
+            {leadIn}
+          </p>
+        )}
         <p className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed text-slate-900 dark:text-slate-100">{question}</p>
+        {voice && (
+          <button
+            type="button"
+            onClick={speaking ? voice.stop : voice.play}
+            className={`mt-2.5 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+              voice.status === "blocked"
+                ? "bg-[#2563EB] text-white hover:bg-blue-700"
+                : "bg-blue-100/70 text-[#1D4ED8] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+            }`}
+          >
+            {speaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+            {speaking ? "Stop voice" : voice.status === "blocked" ? "Tap to hear the question" : "Listen again"}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -103,7 +161,14 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
     if (pendingQuestion) field.current?.focus({ preventScroll: true });
   }, [turnCount, pendingQuestion, sending]);
 
+  const pendingLeadIn = state?.pending?.leadIn;
+  const voice = useQuestionVoice(
+    pendingQuestion ? `${sessionId}:${turnCount}` : null,
+    pendingQuestion ? [pendingLeadIn, pendingQuestion].filter(Boolean).join("\n") : "",
+  );
+
   const finish = async () => {
+    voice.stop();
     setFinishing(true);
     setError(null);
     try {
@@ -119,6 +184,8 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   const submit = async () => {
     const text = answer.trim();
     if (!text || sending || !state?.pending) return;
+    voice.stop();
+    unlockSpeech();
     setSending(text);
     setError(null);
     try {
@@ -138,6 +205,7 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   };
 
   const retry = async () => {
+    unlockSpeech();
     setRetrying(true);
     setError(null);
     try {
@@ -203,6 +271,22 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
                 <Clock className="h-3.5 w-3.5" /> {clock(remaining)}
               </span>
             )}
+            {voice.supported && (
+              <button
+                type="button"
+                onClick={voice.toggle}
+                aria-pressed={voice.on}
+                aria-label="Read questions aloud"
+                title={voice.on ? "Turn the interviewer's voice off" : "Turn the interviewer's voice on"}
+                className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
+                  voice.on
+                    ? "border-blue-200 bg-blue-50 text-[#2563EB] dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
+                    : "border-slate-200 text-slate-400 hover:text-slate-600 dark:border-slate-700 dark:hover:text-slate-200"
+                }`}
+              >
+                {voice.on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            )}
             <button
               type="button"
               onClick={finish}
@@ -227,7 +311,12 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
           </div>
         ))}
         {state.pending && (
-          <InterviewerBubble leadIn={state.pending.leadIn} question={state.pending.question} number={questionNumber} />
+          <InterviewerBubble
+            leadIn={state.pending.leadIn}
+            question={state.pending.question}
+            number={questionNumber}
+            voice={voice.supported && !sending && !finishing ? voice : undefined}
+          />
         )}
         {sending && state.pending && <StudentBubble answer={sending} />}
         {(sending || retrying) && (
@@ -286,6 +375,7 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
             <div className="flex flex-wrap items-center justify-between gap-2">
               <VoiceAnswerButton
                 disabled={!!sending || finishing || !state.pending}
+                onRecordStart={voice.stop}
                 onTranscript={(text) => setAnswer((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, 6000))}
               />
               <button

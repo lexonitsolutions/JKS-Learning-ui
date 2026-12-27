@@ -9,11 +9,14 @@ import {
   blankSheet,
   cellAt,
   clearValues,
+  continuesText,
   copyBlock,
   expandToMerges,
   isSingle,
+  joinText,
   key,
   lastFilledRow,
+  MAX_CELL_CHARS,
   MAX_CHARTS,
   MAX_COLS,
   MAX_ROWS,
@@ -370,16 +373,26 @@ export function TrackerWorkspace({ scope, enrollmentId, onDirtyChange }: Props) 
     const table = own ?? (html ? htmlToBlock(html) : null);
     // Only copied table cells spread over several boxes. Other text, even with
     // many lines, stays together in the selected box.
+    const plain = !table && !text.includes("\t");
+    let words = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+    const g = rangeRef.current;
+    const m = mergeAt(s, g.r1, g.c1);
+    const oneBox = isSingle(g) || (!!m && m.r2 === g.r2 && m.c2 === g.c2);
+    const before = cellAt(s, g.r1, g.c1)?.v;
+    if (plain && words && oneBox && continuesText(before)) {
+      words = joinText(before, words);
+      if (words.length > MAX_CELL_CHARS) return warn(`A box can hold at most ${MAX_CELL_CHARS} characters. Nothing was pasted.`);
+    }
     const block =
       table ??
       (text.includes("\t")
         ? textToBlock(text)
         : text
-          ? { rows: 1, cols: 1, cells: { "0,0": { v: text.replace(/\r\n?/g, "\n").replace(/\n+$/, "") } }, merges: [] }
+          ? { rows: 1, cols: 1, cells: { "0,0": { v: words } }, merges: [] }
           : null);
     if (!block) return;
     // Plain text keeps the formatting of the box it is pasted into.
-    const result = pasteBlock(s, rangeRef.current, block, valuesOnly || (!table && !text.includes("\t")));
+    const result = pasteBlock(s, rangeRef.current, block, valuesOnly || plain);
     change(() => result.sheet);
     setSelection({ anchor: { r: result.range.r1, c: result.range.c1 }, focus: { r: result.range.r2, c: result.range.c2 } });
   };
@@ -571,7 +584,11 @@ export function TrackerWorkspace({ scope, enrollmentId, onDirtyChange }: Props) 
     else if (k === "Escape") {
       setPainter(null);
       if (full) setFull(false);
-    } else if (k.length === 1 && !e.altKey) handled(() => startEdit(sel.focus, k));
+    } else if (k.length === 1 && !e.altKey) {
+      // Typing in a box that already has text carries on from its end.
+      const before = cellAt(sheet, anchorOf(sel.focus).r, anchorOf(sel.focus).c)?.v;
+      handled(() => startEdit(sel.focus, continuesText(before) ? before + k : k));
+    }
   };
 
   /* ── Saving and downloading ────────────────────────────────────── */
@@ -939,7 +956,7 @@ export function TrackerWorkspace({ scope, enrollmentId, onDirtyChange }: Props) 
           {hiddenRows.size > 0 && `${hiddenRows.size} row(s) filtered out · `}
           {stats
             ? `${stats.sum !== null ? `Sum: ${fmt(stats.sum)} · Avg: ${fmt(stats.average!)} · ` : ""}Count: ${stats.count}`
-            : "Double-click to edit · Shift+Enter new line · Ctrl+S save"}
+            : "Type to add to a box · Delete to clear it · Shift+Enter new line · Ctrl+S save"}
         </p>
       </div>
 

@@ -27,9 +27,13 @@ import { Reveal } from "@/lib/motion/reveal";
 import { useMediaQuery } from "@/lib/motion/use-media-query";
 import {
   useAllCourses,
+  courseAccess,
+  type CourseAccess,
+  useStudentCourseAccess,
   useStudentOwnedCourses,
   enrollStudentCourse,
 } from "@/lib/data/courses-store";
+import { ENROLLMENT_STATUS, isClosedAccess } from "@/components/common/enrollment-status";
 import { useStudentBookmarks } from "@/lib/data/bookmarks-store";
 import { CourseCheckoutModal } from "@/components/dashboard/course-checkout-modal";
 import { mapFullCourseToCatalog, type CatalogCourse } from "@/app/(student)/dashboard/courses/page";
@@ -73,6 +77,7 @@ export default function StudentDashboardPage() {
 
   const allCourses = useAllCourses();
   const ownedCourses = useStudentOwnedCourses(email);
+  const accessBySlug = useStudentCourseAccess(email);
   const [liveEnrollments, setLiveEnrollments] = useState<EnrolledCourseItem[]>([]);
   const [enrollmentsLoaded, setEnrollmentsLoaded] = useState(false);
   const assessments = useStudentAssessments(email);
@@ -121,6 +126,7 @@ export default function StudentDashboardPage() {
       track: string;
       thumbnail?: string;
       progress: number;
+      access: CourseAccess;
     }> = [];
     const seen = new Set<string>();
 
@@ -133,6 +139,7 @@ export default function StudentDashboardPage() {
           track: item.track,
           thumbnail: item.thumbnail,
           progress: item.progress || 0,
+          access: courseAccess(item.status),
         });
       }
     }
@@ -147,12 +154,13 @@ export default function StudentDashboardPage() {
           track: owned.track,
           thumbnail: owned.thumbnail,
           progress: exact.overallPercent || 0,
+          access: accessBySlug[owned.slug] ?? "checking",
         });
       }
     }
 
     return list;
-  }, [liveEnrollments, ownedCourses, email]);
+  }, [liveEnrollments, ownedCourses, email, accessBySlug]);
 
   const allEnrolledSlugs = useMemo(() => enrolledList.map((c) => c.slug), [enrolledList]);
   const catalogCourses = useMemo(() => allCourses.map(mapFullCourseToCatalog), [allCourses]);
@@ -550,14 +558,24 @@ export default function StudentDashboardPage() {
                     </div>
 
                     <div className="border-t border-slate-100 p-3.5 bg-slate-50/50 dark:border-slate-800 dark:bg-surface-elevated/50">
-                      <Link
-                        href={`/dashboard/my-courses/${course.slug}`}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 hover:scale-[1.01]"
-                      >
-                        <PlayCircle className="h-3.5 w-3.5" />
-                        <span>Continue Learning</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      {isClosedAccess(course.access) ? (
+                        <Link
+                          href={`/dashboard/my-courses/${course.slug}`}
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold ${ENROLLMENT_STATUS[course.access].tone}`}
+                        >
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>{ENROLLMENT_STATUS[course.access].label}</span>
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/dashboard/my-courses/${course.slug}`}
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 hover:scale-[1.01]"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5" />
+                          <span>Continue Learning</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </TiltCard>
@@ -620,7 +638,7 @@ export default function StudentDashboardPage() {
         isOpen={!!checkoutCourse}
         onClose={() => setCheckoutCourse(null)}
         onEnrollSuccess={(courseSlug) => {
-          setEnrolledToast(`Successfully enrolled in ${checkoutCourse?.title || "course"}!`);
+          setEnrolledToast(`Your enrollment for ${checkoutCourse?.title || "the course"} was submitted. See its status in My Courses.`);
           setTimeout(() => setEnrolledToast(null), 4000);
         }}
       />
