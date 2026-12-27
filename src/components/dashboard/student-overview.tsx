@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { CourseThumbnail } from "@/components/common/course-thumbnail";
 import { fetchStudentAssignedTasks, type IndividualTask } from "@/lib/data/tasks-api";
+import { courseAccess } from "@/lib/data/courses-store";
+import { ENROLLMENT_STATUS, isClosedAccess } from "@/components/common/enrollment-status";
 import type { EnrolledCourseItem } from "@/lib/data/enrollments-api";
 
 /* ------------------------------------------------------------------ */
@@ -398,10 +400,12 @@ export function StudentRecentActivity({ enrollments, tasks }: { enrollments: Enr
   const events = useMemo(() => {
     const list: { key: string; at: string; icon: typeof BookOpen; text: string; sub: string }[] = [];
     for (const e of enrollments) {
-      if (e.lastAccessedAt && e.lastAccessedAt !== e.enrolledAt) {
+      const access = courseAccess(e.status);
+      const waiting = access === "pending" || access === "rejected";
+      if (!waiting && e.lastAccessedAt && e.lastAccessedAt !== e.enrolledAt) {
         list.push({ key: `a-${e.enrollmentId}`, at: e.lastAccessedAt, icon: PlayCircle, text: `Studied ${e.title}`, sub: `${Math.round(e.progress || 0)}% complete` });
       }
-      if (e.enrolledAt) list.push({ key: `e-${e.enrollmentId}`, at: e.enrolledAt, icon: BookOpen, text: `Enrolled in ${e.title}`, sub: e.batchTiming || e.track || "" });
+      if (e.enrolledAt) list.push({ key: `e-${e.enrollmentId}`, at: e.enrolledAt, icon: BookOpen, text: `${waiting ? "Requested" : "Enrolled in"} ${e.title}`, sub: isClosedAccess(access) ? ENROLLMENT_STATUS[access].label : e.batchTiming || e.track || "" });
     }
     for (const t of tasks ?? []) {
       const sub = t.submission;

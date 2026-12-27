@@ -162,6 +162,17 @@ export function updateRange(sheet: Sheet, range: Range, change: (cell: Cell, r: 
 export const setValue = (sheet: Sheet, r: number, c: number, v: string) =>
   updateRange(sheet, { r1: r, c1: c, r2: r, c2: c }, (cell) => ({ ...cell, v }));
 
+/**
+ * Whether new input goes after a box's text instead of replacing it. Words are
+ * continued so a sentence is never lost; numbers, dates and formulas are
+ * replaced, because adding a digit to them would silently make a wrong value.
+ */
+export const continuesText = (v: string | undefined): v is string => !!v && !v.startsWith("=") && /\p{L}/u.test(v);
+
+/** Adds pasted text after existing text, on a new line when it has several lines. */
+export const joinText = (old: string, added: string) =>
+  /\s$/.test(old) || /^\s/.test(added) ? old + added : `${old}${added.includes("\n") ? "\n" : " "}${added}`;
+
 export const styleRange = (sheet: Sheet, range: Range, patch: Partial<CellStyle>) =>
   updateRange(sheet, range, (cell) => ({ ...cell, s: { ...cell.s, ...patch } }));
 

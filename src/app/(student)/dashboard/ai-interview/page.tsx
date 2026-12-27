@@ -12,6 +12,7 @@ import { ResumeUpload } from "@/components/ai-interview/resume-upload";
 import { InterviewChat } from "@/components/ai-interview/interview-chat";
 import { fetchMyInterviews, type InterviewSessionSummary, type InterviewType } from "@/lib/data/ai-api";
 import { fetchInterviewOverview, startTimedInterview, type InterviewOverview } from "@/lib/data/interview-api";
+import { unlockSpeech } from "@/lib/utils/question-speech";
 import type { InterviewResume } from "@/lib/utils/interview-resume-store";
 
 const CARD =
@@ -118,6 +119,7 @@ export default function AiInterviewPage() {
     }
     setTechnologies(all.slice(0, MAX_TECHNOLOGIES));
     setTechInput("");
+    unlockSpeech();
     setBusy(true);
     setError(null);
     try {
@@ -162,8 +164,8 @@ export default function AiInterviewPage() {
                   <div>
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white">Start a new interview</h2>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-                      A live conversation with an AI interviewer. It starts with your introduction, adapts to every answer,
-                      and gives you a scored report at the end.
+                      A live conversation with an AI interviewer who asks every question aloud, so turn your sound on. It
+                      starts with your introduction, adapts to every answer, and gives you a scored report at the end.
                     </p>
                   </div>
                 </div>
@@ -179,7 +181,10 @@ export default function AiInterviewPage() {
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">You have an interview in progress.</p>
                     <button
                       type="button"
-                      onClick={() => setSessionId(overview.activeSessionId)}
+                      onClick={() => {
+                        unlockSpeech();
+                        setSessionId(overview.activeSessionId);
+                      }}
                       disabled={!access.state?.canUse}
                       className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
@@ -361,7 +366,10 @@ export default function AiInterviewPage() {
                             {s.status === "IN_PROGRESS" && s.deadlineAt && access.state?.canUse && (
                               <button
                                 type="button"
-                                onClick={() => setSessionId(s.id)}
+                                onClick={() => {
+                                  unlockSpeech();
+                                  setSessionId(s.id);
+                                }}
                                 className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                               >
                                 Open

@@ -260,8 +260,14 @@ html.lenis body {
   --font-homemade-apple: var(--font-homemade-apple), "Homemade Apple", cursive;
   --font-mono: "SF Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
+  --animate-voice-bar: voice-bar 0.9s ease-in-out infinite;
   --animate-marquee: marquee var(--duration, 40s) linear infinite;
   --animate-marquee-vertical: marquee-vertical var(--duration, 40s) linear infinite;
+}
+
+@keyframes voice-bar {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
 }
 
 @keyframes marquee {
