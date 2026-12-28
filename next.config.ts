@@ -3,6 +3,15 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  async headers() {
+    // Lets the voice frame, and nothing else, use several processor cores.
+    return [
+      {
+        source: "/voice/:file*",
+        headers: [{ key: "Document-Isolation-Policy", value: "isolate-and-credentialless" }],
+      },
+    ];
+  },
   async redirects() {
     // One word for one thing: the admin section is "Tutors".
     return [

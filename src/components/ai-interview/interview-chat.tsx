@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { BrainCircuit, Clock, FileText, Loader2, RefreshCcw, Send, Square, Volume2, VolumeX } from "lucide-react";
 import { useQuestionVoice, type VoiceStatus } from "./use-question-voice";
 import { VoiceAnswerButton } from "./voice-answer-button";
@@ -21,6 +21,8 @@ interface Props {
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
+/** How long a spoken answer may take to become text after the time is up. */
+const VOICE_WAIT_SECONDS = 90;
 const draftKey = (id: string) => `jks_interview_draft_${id}`;
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -59,6 +61,7 @@ function InterviewerBubble({
   voice?: BubbleVoice;
 }) {
   const speaking = voice?.status === "speaking";
+  const loading = voice?.status === "loading";
   return (
     <div className="flex items-start gap-2.5">
       <div
@@ -82,15 +85,15 @@ function InterviewerBubble({
         {voice && (
           <button
             type="button"
-            onClick={speaking ? voice.stop : voice.play}
+            onClick={speaking || loading ? voice.stop : voice.play}
             className={`mt-2.5 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
               voice.status === "blocked"
                 ? "bg-[#2563EB] text-white hover:bg-blue-700"
                 : "bg-blue-100/70 text-[#1D4ED8] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
             }`}
           >
-            {speaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
-            {speaking ? "Stop voice" : voice.status === "blocked" ? "Tap to hear the question" : "Listen again"}
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : speaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+            {loading ? "Starting the voice…" : speaking ? "Stop voice" : voice.status === "blocked" ? "Tap to hear the question" : "Listen again"}
           </button>
         )}
       </div>
@@ -117,6 +120,9 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   const [finishing, setFinishing] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The time ran out, so the interview is being closed for the student. */
+  const [ended, setEnded] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   /** Difference between the server clock and this device's. */
   const [skew, setSkew] = useState(0);
@@ -163,6 +169,7 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
 
   const pendingLeadIn = state?.pending?.leadIn;
   const voice = useQuestionVoice(
+    sessionId,
     pendingQuestion ? `${sessionId}:${turnCount}` : null,
     pendingQuestion ? [pendingLeadIn, pendingQuestion].filter(Boolean).join("\n") : "",
   );
@@ -219,6 +226,46 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
     }
   };
 
+  /** Time is up: hand in what the student has so far, then make the report. */
+  const endNow = async () => {
+    setEnded(true);
+    voice.stop();
+    setError(null);
+    const text = answer.trim();
+    let answered = turnCount;
+    if (text && state?.pending) {
+      setSending(text);
+      try {
+        await sendInterviewAnswer(sessionId, text, resumeText);
+        setAnswer("");
+        answered = (await load()).turns.length;
+      } catch (e) {
+        const fresh = await load().catch(() => null);
+        answered = fresh?.turns.length ?? turnCount;
+        // Not saved, and more than one answer in: keep the text so "Get my report" can send it again.
+        if (!fresh || (fresh.pending && answered > 0)) {
+          setError(errMsg(e));
+          return;
+        }
+      } finally {
+        setSending(null);
+      }
+    }
+    // Without a single answer there is nothing to score.
+    if (answered > 0) await finish();
+  };
+
+  const secondsLeft = state?.deadlineAt ? (new Date(state.deadlineAt).getTime() - (now + skew)) / 1000 : null;
+  const timeUp = secondsLeft !== null && secondsLeft <= 0;
+  const waitingForVoice = timeUp && voiceBusy && secondsLeft > -VOICE_WAIT_SECONDS;
+  const shouldEnd = timeUp && !ended && !waitingForVoice && !sending && !finishing && !retrying && state?.status === "IN_PROGRESS";
+  const onTimeUp = useEffectEvent(() => void endNow());
+  useEffect(() => {
+    if (!shouldEnd) return;
+    const timer = setTimeout(() => onTimeUp(), 0);
+    return () => clearTimeout(timer);
+  }, [shouldEnd]);
+
   if (!state) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-sm text-slate-500">
@@ -237,9 +284,8 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   }
 
   const total = (state.durationMinutes ?? 0) * 60;
-  const remaining = state.deadlineAt ? Math.max(0, (new Date(state.deadlineAt).getTime() - (now + skew)) / 1000) : null;
+  const remaining = secondsLeft === null ? null : Math.max(0, secondsLeft);
   const elapsedPercent = total && remaining !== null ? Math.min(100, ((total - remaining) / total) * 100) : 0;
-  const timeUp = remaining === 0;
   const questionNumber = state.turns.length + (state.pending ? 1 : 0);
   const isIntro = state.turns.length === 0;
   const needsRetry = !state.pending && !sending && !finishing && state.status === "IN_PROGRESS";
@@ -290,7 +336,7 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
             <button
               type="button"
               onClick={finish}
-              disabled={isIntro || finishing || !!sending}
+              disabled={isIntro || finishing || !!sending || timeUp}
               title={isIntro ? "Answer the introduction first" : "Finish now and get your report"}
               className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-surface-hover"
             >
@@ -333,22 +379,42 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
 
       <footer className="border-t border-slate-100 p-3 dark:border-slate-800 sm:px-5">
         {error && <p role="alert" className="mb-2 text-xs font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
-        {timeUp && state.pending && (
-          <p className="mb-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
-            Time is up. Finish this answer and submit it; no further questions will be asked.
+        {!timeUp && remaining !== null && remaining <= 60 && state.pending && (
+          <p role="status" className="mb-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
+            Less than a minute left. When the time is up, your answer is sent and the interview ends by itself.
           </p>
         )}
-        {needsRetry ? (
+        {timeUp ? (
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {waitingForVoice
+                ? "Time is up. Finishing your spoken answer…"
+                : ended && !sending && !finishing && isIntro
+                  ? "Time is up. No question was answered, so there is no report and your attempt is given back."
+                  : ended && !sending && !finishing
+                    ? "Time is up. Your answers are saved."
+                    : "Time is up. Ending your interview…"}
+            </p>
+            {ended && !sending && !finishing && (
+              <button
+                type="button"
+                onClick={isIntro ? onLeave : endNow}
+                className="min-h-10 cursor-pointer rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
+              >
+                {isIntro ? "Back" : "Get my report"}
+              </button>
+            )}
+          </div>
+        ) : null}
+        {needsRetry && !timeUp ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
-              {timeUp ? "The interview time is over." : "Your answer is saved. The next question has not arrived yet."}
+              Your answer is saved. The next question has not arrived yet.
             </p>
             <div className="flex gap-2">
-              {!timeUp && (
-                <button type="button" onClick={retry} disabled={retrying} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white disabled:opacity-60">
-                  <RefreshCcw className="h-3.5 w-3.5" /> Get next question
-                </button>
-              )}
+              <button type="button" onClick={retry} disabled={retrying} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white disabled:opacity-60">
+                <RefreshCcw className="h-3.5 w-3.5" /> Get next question
+              </button>
               {!isIntro && (
                 <button type="button" onClick={finish} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
                   Get my report
@@ -357,7 +423,8 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
             </div>
           </div>
         ) : (
-          <div className="space-y-2">
+          // Hidden, not removed, at the end: a recording in progress still has to become text.
+          <div className={timeUp ? "hidden" : "space-y-2"}>
             <textarea
               ref={field}
               value={answer}
@@ -374,6 +441,9 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <VoiceAnswerButton
+                key={turnCount}
+                stopNow={timeUp}
+                onBusyChange={setVoiceBusy}
                 disabled={!!sending || finishing || !state.pending}
                 onRecordStart={voice.stop}
                 onTranscript={(text) => setAnswer((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text).slice(0, 6000))}
