@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -29,7 +29,8 @@ import { useUser } from "@clerk/nextjs";
 import { useMockSession } from "@/lib/auth/use-mock-auth";
 import { getClientSessionEmail } from "@/lib/data/enrollments-api";
 import { SignInRequiredModal } from "@/components/common/sign-in-required-modal";
-import { useStudentOwnedCourses } from "@/lib/data/courses-store";
+import { useStudentCourseAccess, useStudentOwnedCourses } from "@/lib/data/courses-store";
+import { ENROLLMENT_STATUS, EnrollmentStatusPanel, isClosedAccess } from "@/components/common/enrollment-status";
 import { useCourseReviews } from "@/lib/data/reviews-store";
 import { TRIAL_LESSONS, trialPath } from "@/lib/data/course-trial";
 import type { Course } from "@/lib/data/courses";
@@ -70,11 +71,10 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
   const router = useRouter();
   const startTrial = () => (isSignedIn ? router.push(trialPath(course.slug)) : setSignInFor("trial"));
 
-  const ownedCourses = useStudentOwnedCourses(email);
-  const isEnrolled = useMemo(
-    () => ownedCourses.some((c) => c.slug === course.slug),
-    [ownedCourses, course.slug]
-  );
+  useStudentOwnedCourses(email); // keeps the enrollment status below up to date
+  const access = useStudentCourseAccess(email)[course.slug] ?? "none";
+  const isEnrolled = access === "active";
+  const canEnroll = access === "none";
 
   const totalTopics = course.modules.reduce((sum, m) => sum + m.topics.length, 0);
 
@@ -113,6 +113,11 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
               {isEnrolled && (
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                   ✓ Enrolled in this Course
+                </span>
+              )}
+              {isClosedAccess(access) && access !== "checking" && (
+                <span className={cn("rounded-full border px-3 py-1 text-xs font-bold", ENROLLMENT_STATUS[access].tone)}>
+                  {ENROLLMENT_STATUS[access].label}
                 </span>
               )}
             </div>
@@ -212,7 +217,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                           className="flex items-center justify-between gap-2 text-sm text-text-body py-1 rounded-lg px-2 transition-colors hover:bg-slate-100/60 dark:hover:bg-surface-hover"
                         >
                           <div className="flex items-center gap-2">
-                            {isFirstDemoTopic ? (
+                            {isFirstDemoTopic || isEnrolled ? (
                               <PlayCircle className="h-4 w-4 shrink-0 text-primary-blue" />
                             ) : (
                               <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -237,6 +242,10 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                             >
                               Unlocked
                             </Link>
+                          ) : !canEnroll ? (
+                            <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {access === "pending" ? "After approval" : "Locked"}
+                            </span>
                           ) : (
                             <button
                               type="button"
@@ -418,6 +427,10 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
                   Continue to Course
                 </Link>
               </MagneticButton>
+            ) : isClosedAccess(access) ? (
+              <div className="mt-5">
+                <EnrollmentStatusPanel access={access} slug={course.slug} />
+              </div>
             ) : (
               <MagneticButton className="mt-5 block w-full">
                 <button
@@ -455,7 +468,7 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                <span>Instant access on enrollment</span>
+                <span>{access === "pending" ? "All lessons open after approval" : "Instant access on enrollment"}</span>
               </li>
             </ul>
           </Reveal>
@@ -500,9 +513,13 @@ export function CourseDetailView({ course }: CourseDetailViewProps) {
             {/* Footer Prompt */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-950/90 px-6 py-4 border-t border-slate-800">
               <p className="text-xs text-slate-300">
-                Enjoyed the preview? Enroll now to unlock all {totalTopics} lectures, code repos, and certification.
+                {canEnroll
+                  ? `Enjoyed the preview? Enroll now to unlock all ${totalTopics} lectures, code repos, and certification.`
+                  : access === "pending"
+                    ? "Your enrollment is waiting for approval. All lessons open once it is approved."
+                    : "This is the free preview lesson."}
               </p>
-              {!isEnrolled && (
+              {canEnroll && (
                 <button
                   type="button"
                   onClick={() => {

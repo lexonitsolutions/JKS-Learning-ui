@@ -8,7 +8,8 @@ import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { CourseCheckoutModal } from "@/components/dashboard/course-checkout-modal";
 import { InAppVideoPlayer } from "@/components/ui/in-app-video-player";
 import { useMockSession } from "@/lib/auth/use-mock-auth";
-import { fetchLiveCourseBySlug, useStudentOwnedCourses, type FullCourse, type VideoItem } from "@/lib/data/courses-store";
+import { ENROLLMENT_STATUS, EnrollmentStatusPanel, isClosedAccess } from "@/components/common/enrollment-status";
+import { fetchLiveCourseBySlug, useStudentCourseAccess, useStudentOwnedCourses, type FullCourse, type VideoItem } from "@/lib/data/courses-store";
 import { lessonName, lessonsInOrder, trialLessons } from "@/lib/data/course-trial";
 import { getClientSessionEmail } from "@/lib/data/enrollments-api";
 
@@ -19,7 +20,9 @@ export default function CourseTrialPage({ params }: { params: Promise<{ slug: st
   const session = useMockSession();
   const { user } = useUser();
   const email = (user?.primaryEmailAddress?.emailAddress || session?.email || getClientSessionEmail() || "").toLowerCase().trim();
-  const isOwned = useStudentOwnedCourses(email).some((c) => c.slug === slug);
+  useStudentOwnedCourses(email); // keeps the enrollment status below up to date
+  const access = useStudentCourseAccess(email)[slug] ?? "none";
+  const isOwned = access === "active";
 
   const [course, setCourse] = useState<FullCourse | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -82,6 +85,8 @@ export default function CourseTrialPage({ params }: { params: Promise<{ slug: st
     >
       Open your course <ArrowRight className="h-4 w-4" />
     </Link>
+  ) : isClosedAccess(access) ? (
+    <EnrollmentStatusPanel access={access} slug={slug} />
   ) : (
     <button
       type="button"
@@ -205,10 +210,16 @@ export default function CourseTrialPage({ params }: { params: Promise<{ slug: st
                 >
                   <div className="min-w-0 flex-1">
                     <p className="break-words font-bold text-slate-900 dark:text-white">
-                      {lockedLesson ? `"${nameOf(lockedLesson)}" opens when you enroll` : "That was your last free lesson"}
+                      {lockedLesson
+                        ? `"${nameOf(lockedLesson)}" ${isClosedAccess(access) ? "is not open yet" : "opens when you enroll"}`
+                        : "That was your last free lesson"}
                     </p>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      {lockedCount > 0
+                      {isClosedAccess(access)
+                        ? access === "pending"
+                          ? "The other lessons open as soon as your enrollment is approved."
+                          : ENROLLMENT_STATUS[access].text
+                        : lockedCount > 0
                         ? `Enroll to watch the other ${lockedCount} ${lockedCount === 1 ? "lesson" : "lessons"}, take the quizzes and earn the certificate.`
                         : "Enroll to take the quizzes and earn the certificate."}
                     </p>
@@ -222,7 +233,7 @@ export default function CourseTrialPage({ params }: { params: Promise<{ slug: st
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-surface-secondary">
                 <p className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
                   <Sparkles className="h-4 w-4 text-amber-500" />
-                  {isOwned ? "You are enrolled in this course" : "You are on the free trial"}
+                  {isOwned ? "You are enrolled in this course" : access === "pending" ? "Watch these while you wait" : "You are on the free trial"}
                 </p>
                 <p className="mb-4 mt-1 text-sm text-slate-600 dark:text-slate-300">
                   {isOwned

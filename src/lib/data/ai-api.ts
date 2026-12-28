@@ -290,10 +290,36 @@ export interface GeneratedCurriculum {
 export const generateCurriculum = (input: { courseTitle: string; targetAudience: string; durationWeeks: number }) =>
   post<GeneratedCurriculum>("/admin/ai/curriculum/generate", input);
 
+export interface AiModelUsage {
+  model: string;
+  usedFor: string;
+  used: number | null;
+  /** Null when the service does not report a limit. */
+  limit: number | null;
+  remaining: number | null;
+  refreshAt: string | null;
+  oneBackEveryMinutes?: number;
+  note?: string;
+  error?: string;
+}
+
+export interface AiServiceStatus {
+  provider: string;
+  name?: string;
+  status: string;
+  latencyMs: number;
+  model?: string;
+  error?: string | null;
+  errorCode?: number;
+  /** Paid credits in US dollars. */
+  credits?: { used: number; remaining: number };
+  models?: AiModelUsage[];
+}
+
 export interface AiHealth {
   timestamp: string;
   overallStatus: "OPERATIONAL" | "DEGRADED";
-  providers: { provider: string; status: string; latencyMs: number; model?: string; error?: string | null }[];
+  providers: AiServiceStatus[];
 }
 
 export const fetchAiHealth = () => aiRequest<AiHealth>("/admin/ai/health");

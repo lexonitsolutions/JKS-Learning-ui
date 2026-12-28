@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, useEffect } from "react";
+import { useSyncExternalStore, useEffect, useMemo } from "react";
 import { apiUrl, apiFetch } from "@/lib/api/base-url";
 import type { Track } from "./courses";
 import { mapBackendTrack } from "./courses-api";
@@ -866,6 +866,59 @@ function getStudentEnrollmentsSnapshot(storageKey: string): string[] {
   }
 }
 
+/**
+ * What a student may do with a course they asked for. A request exists as soon
+ * as they enroll, but the lessons only open once it is approved ("active").
+ * "checking" means the course is known but its status has not arrived yet.
+ */
+export type CourseAccess = "none" | "checking" | "pending" | "rejected" | "paused" | "active";
+
+export function courseAccess(status?: string | null): CourseAccess {
+  switch ((status || "ACTIVE").toUpperCase()) {
+    case "PENDING":
+    case "PENDING_APPROVAL":
+      return "pending";
+    case "REJECTED":
+      return "rejected";
+    case "ON_HOLD":
+    case "PAUSED":
+      return "paused";
+    case "REMOVED":
+      return "none";
+    default:
+      return "active";
+  }
+}
+
+const enrollmentStatusKey = (email: string) => `jks_student_enrollment_status_${email || "guest"}`;
+
+/** Access by course slug; a course that is not listed was never requested. Reads what `useStudentOwnedCourses` keeps up to date on the same page. */
+export function useStudentCourseAccess(userEmail?: string): Record<string, CourseAccess | undefined> {
+  const email = (userEmail || getClientSessionEmail() || "").toLowerCase().trim();
+  const slugsRaw = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(getStudentEnrollmentStorageKey(email)),
+    () => null,
+  );
+  const statusRaw = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(enrollmentStatusKey(email)),
+    () => null,
+  );
+  return useMemo(() => {
+    const read = <T,>(raw: string | null, fallback: T): T => {
+      try {
+        return raw ? ((JSON.parse(raw) as T) ?? fallback) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const slugs = read<string[]>(slugsRaw, []);
+    const statuses = read<Record<string, string>>(statusRaw, {});
+    return Object.fromEntries(slugs.map((slug) => [slug, statuses[slug] ? courseAccess(statuses[slug]) : "checking"]));
+  }, [slugsRaw, statusRaw]);
+}
+
 export function useStudentOwnedCourses(userEmail?: string): FullCourse[] {
   const allCourses = useAllCourses();
   const effectiveEmail = (userEmail || getClientSessionEmail() || "").toLowerCase().trim();
@@ -883,6 +936,11 @@ export function useStudentOwnedCourses(userEmail?: string): FullCourse[] {
             : [];
           const slugs = activeEnrollments.map((e) => e.slug).filter(Boolean);
           if (Array.isArray(enrollments)) {
+            // Statuses first, so a listed course is never shown without its status.
+            safeLocalStorageSet(
+              enrollmentStatusKey(effectiveEmail),
+              Object.fromEntries(activeEnrollments.map((e) => [e.slug, e.status || "ACTIVE"])),
+            );
             safeLocalStorageSet(storageKey, slugs);
           }
         }
