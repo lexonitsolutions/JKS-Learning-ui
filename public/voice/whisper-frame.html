@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Voice answers</title>
+<!--
+  Hidden frame around whisper-worker.js. next.config.ts isolates only this frame,
+  which lets Chrome and Edge use several processor cores (about 2.5 times faster)
+  without changing the page around it. Other browsers ignore that and use one core.
+-->
+<script>
+  const worker = new Worker("/voice/whisper-worker.js", { type: "module" });
+  const tell = (message) => parent.postMessage(message, location.origin);
+  worker.onmessage = ({ data }) => tell(data);
+  worker.onerror = (event) => tell({ type: "error", message: event.message || "The speech model could not start." });
+  addEventListener("message", ({ data, origin, source }) => {
+    if (source === parent && origin === location.origin) worker.postMessage(data, data.audio ? [data.audio.buffer] : []);
+  });
+  tell({ type: "open" });
+</script>

@@ -1,4 +1,8 @@
-/** Reading interview questions aloud with the browser's own speech engine. */
+/**
+ * Reading interview questions aloud with the browser's own speech engine. Used
+ * only when the natural voice (natural-voice.ts) is not available.
+ */
+import { unlockNaturalVoice } from "./natural-voice";
 
 const MUTE_KEY = "jks_interview_voice_off";
 /** Chrome cuts an utterance off after about 15 seconds, so long text is spoken in parts. */
@@ -32,7 +36,9 @@ export function saveVoiceOn(on: boolean) {
  * the question that arrives a few seconds later may speak by itself.
  */
 export function unlockSpeech() {
-  if (!speechSupported() || !readVoiceOn()) return;
+  if (!readVoiceOn()) return;
+  unlockNaturalVoice();
+  if (!speechSupported()) return;
   const silent = new SpeechSynthesisUtterance(" ");
   silent.volume = 0;
   window.speechSynthesis.speak(silent);

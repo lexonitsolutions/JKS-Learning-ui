@@ -37,6 +37,7 @@ import type { TaskQuestion } from "@/lib/data/tasks-api";
 import { createTemplate } from "@/lib/data/assessment-templates-api";
 import { correctIndicesOf, generatedToTaskQuestion, isQuizCompatible, quizItemToTaskQuestion } from "@/lib/data/question-convert";
 import { QuestionListEditor } from "@/components/admin/question-templates/question-list-editor";
+import { AiServicesStatus } from "@/components/admin/ai-services-status";
 import { TemplatePickerModal } from "@/components/admin/question-templates/template-picker-modal";
 import { adminSaveQuiz, type QuizDraftQuestion } from "@/lib/data/explore-quizzes-api";
 
@@ -1129,41 +1130,17 @@ function StatusPanel() {
     setReloadKey((k) => k + 1);
   };
 
-  const tone = (s: string) =>
-    s === "healthy" ? "text-emerald-600 dark:text-emerald-400" : s === "unconfigured" ? "text-slate-400" : "text-rose-600 dark:text-rose-400";
-
   return (
     <div className="space-y-5">
       <div className={CARD}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">AI providers</h2>
-          <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-surface-hover">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">AI services</h2>
+          <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-surface-hover">
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Re-test
           </button>
         </div>
         {error && <ErrorBox message={error} />}
-        {health && (
-          <>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Overall:{" "}
-              <span className={health.overallStatus === "OPERATIONAL" ? "font-bold text-emerald-600" : "font-bold text-rose-600"}>
-                {health.overallStatus}
-              </span>
-            </p>
-            <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-              {health.providers.map((p) => (
-                <li key={p.provider} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <span className="font-semibold capitalize text-slate-900 dark:text-white">{p.provider}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">{p.model ?? p.error ?? ""}</span>
-                  <span className={`text-xs font-bold uppercase ${tone(p.status)}`}>
-                    {p.status}
-                    {p.status === "healthy" ? ` · ${p.latencyMs}ms` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {health && <AiServicesStatus health={health} />}
       </div>
 
       {usage && (
