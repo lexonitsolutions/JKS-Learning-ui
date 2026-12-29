@@ -1,13 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { BrainCircuit, Clock, FileText, Loader2, RefreshCcw, Send, Square, Volume2, VolumeX } from "lucide-react";
-import { useQuestionVoice, type VoiceStatus } from "./use-question-voice";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, BrainCircuit, Clock, Download, FileText, Loader2, RefreshCcw, Send, Square, Volume2, VolumeX } from "lucide-react";
+import { useQuestionVoice, type VoiceDownload, type VoiceStatus } from "./use-question-voice";
+import { LeaveInterviewDialog } from "./leave-interview-dialog";
+import { useLeaveGuard } from "./use-leave-guard";
 import { VoiceAnswerButton } from "./voice-answer-button";
+import { DEVICE_VOICE_MB } from "@/lib/utils/device-voice";
 import { unlockSpeech } from "@/lib/utils/question-speech";
 import {
+  cancelInterview,
   fetchInterviewState,
   finishInterview,
+  pauseInterview,
+  resumeInterview,
   retryNextQuestion,
   sendInterviewAnswer,
   type InterviewState,
@@ -44,6 +51,8 @@ function SpeakingBars() {
 
 interface BubbleVoice {
   status: VoiceStatus;
+  download: VoiceDownload;
+  getBackupVoice: () => void;
   play: () => void;
   stop: () => void;
 }
@@ -96,6 +105,27 @@ function InterviewerBubble({
             {loading ? "Starting the voice…" : speaking ? "Stop voice" : voice.status === "blocked" ? "Tap to hear the question" : "Listen again"}
           </button>
         )}
+        {voice?.download === "offer" && (
+          <button
+            type="button"
+            onClick={voice.getBackupVoice}
+            className="mt-2 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-blue-200 bg-white px-3 py-2 text-left text-xs text-slate-600 transition-colors hover:border-blue-400 dark:border-blue-900 dark:bg-surface dark:text-slate-300 dark:hover:border-blue-700"
+          >
+            <Download className="h-4 w-4 shrink-0 text-[#2563EB] dark:text-blue-400" />
+            <span>
+              <b className="block font-semibold text-slate-900 dark:text-slate-100">Get a more natural voice</b>
+              Downloads about {DEVICE_VOICE_MB} MB, once. <span className="whitespace-nowrap">Wi-Fi</span> is best.
+            </span>
+          </button>
+        )}
+        {typeof voice?.download === "number" && (
+          <div className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+            <p>{voice.download >= 99 ? "Getting the natural voice ready…" : `Getting a more natural voice: ${voice.download}%. Please carry on.`}</p>
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div className="h-full rounded-full bg-[#2563EB] transition-[width] duration-500" style={{ width: `${voice.download}%` }} />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -126,6 +156,11 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   const [now, setNow] = useState(() => Date.now());
   /** Difference between the server clock and this device's. */
   const [skew, setSkew] = useState(0);
+  /** Set while asking whether to pause or end; `href` is where the student was going. */
+  const [leaving, setLeaving] = useState<{ href: string | null } | null>(null);
+  const [leaveBusy, setLeaveBusy] = useState<"pause" | "end" | null>(null);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -137,7 +172,11 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
   }, [sessionId]);
 
   useEffect(() => {
-    load().catch((e) => setError(errMsg(e)));
+    // Opening a paused interview starts its clock again.
+    fetchInterviewState(sessionId)
+      .then((s) => (s.pausedAt ? resumeInterview(sessionId) : undefined))
+      .then(load)
+      .catch((e) => setError(errMsg(e)));
     try {
       setAnswer(localStorage.getItem(draftKey(sessionId)) ?? "");
     } catch {
@@ -266,6 +305,35 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
     return () => clearTimeout(timer);
   }, [shouldEnd]);
 
+  const canLeave = state?.status === "IN_PROGRESS" && !timeUp && !ended && !finishing;
+  const askToLeave = (href: string | null) => {
+    voice.stop();
+    setLeaveError(null);
+    setLeaving({ href });
+  };
+  const allowLeaving = useLeaveGuard(canLeave, askToLeave);
+
+  const leave = async (how: "pause" | "end") => {
+    if (how === "end" && turnCount > 0) {
+      setLeaving(null);
+      await finish();
+      return;
+    }
+    setLeaveBusy(how);
+    setLeaveError(null);
+    try {
+      await (how === "pause" ? pauseInterview(sessionId) : cancelInterview(sessionId));
+      if (how === "end") setAnswer("");
+      const href = leaving?.href;
+      allowLeaving(!href);
+      onLeave();
+      if (href) router.push(href);
+    } catch (e) {
+      setLeaveError(errMsg(e));
+      setLeaveBusy(null);
+    }
+  };
+
   if (!state) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-sm text-slate-500">
@@ -294,6 +362,17 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
     <div className="mx-auto flex h-[calc(100dvh-9rem)] min-h-[30rem] w-full max-w-4xl flex-col overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-surface-secondary">
       <header className="border-b border-slate-100 p-3.5 dark:border-slate-800 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => askToLeave(null)}
+            disabled={!canLeave}
+            aria-label="Leave the interview"
+            title="Leave the interview"
+            className="-ml-1.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-surface-hover dark:hover:text-white"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
               {state.technology} · {state.type.charAt(0) + state.type.slice(1).toLowerCase()} interview
@@ -304,6 +383,7 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
                 <span className="inline-flex items-center gap-1 text-[#2563EB]"><FileText className="h-3 w-3" /> Resume in use</span>
               )}
             </p>
+          </div>
           </div>
           <div className="flex items-center gap-3">
             {remaining !== null && (
@@ -335,9 +415,9 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
             )}
             <button
               type="button"
-              onClick={finish}
-              disabled={isIntro || finishing || !!sending || timeUp}
-              title={isIntro ? "Answer the introduction first" : "Finish now and get your report"}
+              onClick={() => askToLeave(null)}
+              disabled={!canLeave}
+              title="Pause or end this interview"
               className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-surface-hover"
             >
               End interview
@@ -460,6 +540,21 @@ export function InterviewChat({ sessionId, resumeText, onFinished, onLeave }: Pr
           </div>
         )}
       </footer>
+
+      {leaving && canLeave && (
+        <LeaveInterviewDialog
+          answered={turnCount}
+          timeLeft={remaining === null ? null : clock(remaining)}
+          hasDraft={!!answer.trim() || voiceBusy}
+          usesAttempt={!!state.attemptNumber}
+          busy={leaveBusy}
+          waiting={!!sending || retrying}
+          error={leaveError}
+          onPause={() => void leave("pause")}
+          onEnd={() => void leave("end")}
+          onStay={() => setLeaving(null)}
+        />
+      )}
     </div>
   );
 }

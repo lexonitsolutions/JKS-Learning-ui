@@ -36,6 +36,10 @@ export interface InterviewOverview {
   allowance: AttemptAllowance;
   requests: AttemptRequest[];
   activeSessionId: string | null;
+  /** The student paused it, so its clock is not running. */
+  activePaused?: boolean;
+  /** The server's natural voice is used up or nearly so: fetch the backup now. */
+  prepareBackupVoice?: boolean;
 }
 
 export interface InterviewTurn {
@@ -54,6 +58,7 @@ export interface InterviewState {
   durationMinutes: number | null;
   startedAt: string;
   deadlineAt: string | null;
+  pausedAt?: string | null;
   serverNow: string;
   timeUp: boolean;
   turns: InterviewTurn[];
@@ -103,6 +108,14 @@ export const sendInterviewAnswer = (sessionId: string, answer: string, resumeTex
 
 export const retryNextQuestion = (sessionId: string, resumeText?: string) =>
   send<NextQuestion>(`/${sessionId}/next-question`, { resumeText });
+
+/** Stops the clock; `resumeInterview` starts it again with the same time left. */
+export const pauseInterview = (sessionId: string) => send<{ paused: boolean }>(`/${sessionId}/pause`, {});
+
+export const resumeInterview = (sessionId: string) => send<{ paused: boolean }>(`/${sessionId}/resume`, {});
+
+/** Ends an interview without any answer: no report, and the attempt is given back. */
+export const cancelInterview = (sessionId: string) => send<{ ended: boolean }>(`/${sessionId}/cancel`, {});
 
 export const finishInterview = (sessionId: string) => send<InterviewReport>(`/${sessionId}/complete`, {});
 

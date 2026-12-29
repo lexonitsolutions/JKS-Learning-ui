@@ -46,6 +46,7 @@ export interface InterviewSessionSummary {
   attemptNumber?: number | null;
   durationMinutes?: number | null;
   deadlineAt?: string | null;
+  pausedAt?: string | null;
   report?: { overallScore: number; readinessVerdict: string } | null;
 }
 

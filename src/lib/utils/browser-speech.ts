@@ -27,7 +27,7 @@ type FrameReply =
   | { type: "text"; text: string }
   | { type: "error"; message: string };
 
-const store = {
+export const store = {
   get(key: string) {
     try {
       return localStorage.getItem(key);
