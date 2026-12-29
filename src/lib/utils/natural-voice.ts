@@ -37,13 +37,13 @@ export interface NaturalClip {
   parts: Float32Array<ArrayBuffer>[];
 }
 
-interface PlayOptions {
+export interface PlayOptions {
   signal: AbortSignal;
   onStart: () => void;
 }
 
 /** A browser may keep `resume()` waiting for ever when it wants a tap first. */
-async function openSound(): Promise<AudioContext> {
+export async function openSound(): Promise<AudioContext> {
   const ctx = audioContext();
   if (ctx.state !== "running") {
     await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
@@ -53,7 +53,7 @@ async function openSound(): Promise<AudioContext> {
 }
 
 /** Queues parts back to back. */
-function queue(ctx: AudioContext, rate: number, signal: AbortSignal) {
+export function queue(ctx: AudioContext, rate: number, signal: AbortSignal) {
   const playing = new Set<AudioBufferSourceNode>();
   let next = 0;
   let idle: (() => void) | null = null;

@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Interview voice</title>
+<!--
+  Hidden frame that turns text into speech on the student's own device with the
+  open-source Phonon model. Used by src/lib/utils/device-voice.ts.
+  next.config.ts isolates it, which lets Chrome and Edge use several processor
+  cores. Versions are fixed on purpose.
+-->
+<script type="module">
+  import { PhononTTS } from "/voice/phonon/index.js";
+
+  const ENGINE = "https://cdn.jsdelivr.net/npm/phonon-tts@0.10.2/";
+  const MODEL = "https://huggingface.co/gradium/phonon-31m-en/resolve/a924866d9e6e2ad91fc3c797d3ef28587f021026/";
+  const VOICE =
+    "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/Bla6SbVMczYnOhfK.safetensors";
+
+  const tell = (message, transfer = []) => parent.postMessage(message, location.origin, transfer);
+  const speaking = new Map();
+  let tts;
+
+  async function load() {
+    tts = await PhononTTS.load({
+      lang: "en",
+      model: {
+        weights: { q8: `${MODEL}model.q8.gguf` },
+        tokenizer: `${MODEL}tokenizer.json`,
+        config: `${MODEL}config.json`,
+        voices: { marlowe: VOICE },
+        defaultVoice: "marlowe",
+      },
+      wasmUrl: `${ENGINE}wasm/phonon_tts_bg.wasm`,
+      simdWasmUrl: `${ENGINE}wasm/phonon_tts_simd_bg.wasm`,
+      threadsWasmUrl: `${ENGINE}wasm-threads/phonon_tts_bg.wasm`,
+      threadsSimdWasmUrl: `${ENGINE}wasm-threads/phonon_tts_simd_bg.wasm`,
+      onProgress: ({ file, loaded }) => file === "weights" && tell({ type: "progress", loaded }),
+    });
+    tell({ type: "ready", rate: tts.sampleRate });
+  }
+
+  async function speak({ id, text }) {
+    const control = new AbortController();
+    speaking.set(id, control);
+    try {
+      for await (const part of tts.stream(text, { signal: control.signal })) {
+        if (control.signal.aborted) return;
+        const samples = part.slice();
+        tell({ type: "sound", id, samples }, [samples.buffer]);
+      }
+      tell({ type: "end", id });
+    } catch (error) {
+      if (!control.signal.aborted) tell({ type: "error", id, message: String(error?.message ?? error) });
+    } finally {
+      speaking.delete(id);
+    }
+  }
+
+  addEventListener("message", ({ data, origin, source }) => {
+    if (source !== parent || origin !== location.origin) return;
+    if (data.type === "speak") void speak(data);
+    else if (data.type === "stop") speaking.get(data.id)?.abort();
+  });
+  load().catch((error) => tell({ type: "error", message: String(error?.message ?? error) }));
+</script>

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Unchanged files of the phonon-tts package.
+    "public/voice/phonon/**",
   ]),
 ]);
 

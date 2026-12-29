@@ -12,6 +12,7 @@ import { ResumeUpload } from "@/components/ai-interview/resume-upload";
 import { InterviewChat } from "@/components/ai-interview/interview-chat";
 import { fetchMyInterviews, type InterviewSessionSummary, type InterviewType } from "@/lib/data/ai-api";
 import { fetchInterviewOverview, startTimedInterview, type InterviewOverview } from "@/lib/data/interview-api";
+import { deviceVoiceSupported, isDeviceVoiceSaved, isSavingData, loadDeviceVoice, releaseDeviceVoice } from "@/lib/utils/device-voice";
 import { unlockSpeech } from "@/lib/utils/question-speech";
 import type { InterviewResume } from "@/lib/utils/interview-resume-store";
 
@@ -82,6 +83,24 @@ export default function AiInterviewPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  /** How much of the backup voice has arrived, while it is downloading. */
+  const [voicePercent, setVoicePercent] = useState<number | null>(null);
+  useEffect(() => {
+    if (!overview?.prepareBackupVoice || !deviceVoiceSupported()) return;
+    let shown = true;
+    void (async () => {
+      const saved = await isDeviceVoiceSaved();
+      if (!shown || (!saved && isSavingData())) return;
+      // Without it the interview still works, in the browser's own voice.
+      await loadDeviceVoice(saved ? undefined : (percent) => shown && setVoicePercent(percent)).catch(() => {});
+      if (shown) setVoicePercent(null);
+    })();
+    return () => {
+      shown = false;
+    };
+  }, [overview?.prepareBackupVoice]);
+  useEffect(() => releaseDeviceVoice, []);
 
   const noAttempts = !!overview && !overview.allowance.unlimited && overview.allowance.remaining === 0;
 
@@ -178,7 +197,11 @@ export default function AiInterviewPage() {
 
                 {overview?.activeSessionId && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/60 dark:bg-blue-950/40">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">You have an interview in progress.</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {overview.activePaused
+                        ? "Your interview is paused. The clock starts again when you resume."
+                        : "You have an interview in progress."}
+                    </p>
                     <button
                       type="button"
                       onClick={() => {
@@ -315,6 +338,17 @@ export default function AiInterviewPage() {
 
                 {error && <ErrorBox message={error} />}
 
+                {voicePercent !== null && (
+                  <div className="mt-5 max-w-md" role="status">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {voicePercent >= 99 ? "Getting your interviewer's voice ready…" : `Downloading your interviewer's voice: ${voicePercent}%. You can start now.`}
+                    </p>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div className="h-full rounded-full bg-[#2563EB] transition-[width] duration-500" style={{ width: `${voicePercent}%` }} />
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={handleStart}
@@ -362,7 +396,7 @@ export default function AiInterviewPage() {
                         ) : (
                           <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
                             <Clock className="h-3.5 w-3.5" />
-                            {s.status === "IN_PROGRESS" ? "Not finished" : "Interrupted"}
+                            {s.status !== "IN_PROGRESS" ? "Ended early" : s.pausedAt ? "Paused" : "Not finished"}
                             {s.status === "IN_PROGRESS" && s.deadlineAt && access.state?.canUse && (
                               <button
                                 type="button"
